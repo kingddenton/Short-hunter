@@ -402,6 +402,7 @@ const rsiMonitorStates=new Map();
 const macdFlipEntries=new Map();
 const macdFlipLastProcessed=new Map();
 const monitorSoundActive=new Set();
+const rsiMonitorRangeMembership=new Map();
 const historicalOICache=new Map();
 const OI_CACHE_MS=5*60*1000;
 const LIVE_OI_POLL_MS=10000;
@@ -453,13 +454,25 @@ function playMonitorTone(tf,force=false){
  }catch(error){}
 }
 function triggerMonitorSound(tf){playMonitorTone(tf,false);}
-function updateRsiRangeMonitorSound(symbol,tf,rsi){
- if(tf!=='3m'&&tf!=='5m')return;
+function readRsiMonitorRange(){
  const minRaw=$('rsiMonitorMin').value.trim(),maxRaw=$('rsiMonitorMax').value.trim();
- const min=Number(minRaw),max=Number(maxRaw),valid=minRaw!==''&&maxRaw!==''&&Number.isFinite(min)&&Number.isFinite(max)&&min>=0&&max<=100&&min<=max;
- const key=symbol+'|'+tf;
- if(!valid||rsi<min||rsi>max){monitorSoundActive.delete(key);return;}
- if(!monitorSoundActive.has(key)){monitorSoundActive.add(key);triggerMonitorSound(tf);}
+ const min=Number(minRaw),max=Number(maxRaw);
+ return {min,max,valid:minRaw!==''&&maxRaw!==''&&Number.isFinite(min)&&Number.isFinite(max)&&min>=0&&max<=100&&min<=max};
+}
+function syncRsiMonitorRangeMembership(){
+ const range=readRsiMonitorRange();
+ for(const [key,state] of rsiMonitorStates){
+  rsiMonitorRangeMembership.set(key,range.valid&&state.rsi>=range.min&&state.rsi<=range.max);
+ }
+}
+function updateRsiRangeMonitorSound(symbol,tf,rsi,silent=false){
+ if(tf!=='3m'&&tf!=='5m')return;
+ const range=readRsiMonitorRange(),key=symbol+'|'+tf;
+ const inside=range.valid&&rsi>=range.min&&rsi<=range.max;
+ const wasInside=rsiMonitorRangeMembership.get(key)===true;
+ rsiMonitorRangeMembership.set(key,inside);
+ if(silent||tf!==$('rsiMonitorTf').value||!inside||wasInside)return;
+ triggerMonitorSound(tf);
 }
 function connectFullMarketMonitorChunk(index,symbols){
  if(monitorWsStopped||!running||!symbols.length)return;
@@ -493,7 +506,7 @@ async function seedFullMarketMonitorPair(symbol,tf,generation){
   const candles=closedRows.map(row=>({openTime:Number(row[0]),closeTime:Number(row[6]),h:Number(row[2]),l:Number(row[3]),c:Number(row[4])}));
   updateMacdFlipMonitor(symbol,tf,candles);
   const values=calculateRsiSeries(candles,14),rsi=values[values.length-1];
-  if(Number.isFinite(rsi))rsiMonitorStates.set(key,{symbol,tf,rsi,time:candles[candles.length-1].closeTime});
+  if(Number.isFinite(rsi)){rsiMonitorStates.set(key,{symbol,tf,rsi,time:candles[candles.length-1].closeTime});updateRsiRangeMonitorSound(symbol,tf,rsi,true);}
   monitorSeeded.add(key);
  }catch(error){}finally{monitorSeedInFlight.delete(key);}
 }
@@ -1401,8 +1414,8 @@ function loadSettings(){
  }
 }
 $('rsiMonitorTf').onchange=drawRSIMonitor;
-$('rsiMonitorMin').oninput=drawRSIMonitor;
-$('rsiMonitorMax').oninput=drawRSIMonitor;
+$('rsiMonitorMin').oninput=()=>{syncRsiMonitorRangeMembership();drawRSIMonitor();};
+$('rsiMonitorMax').oninput=()=>{syncRsiMonitorRangeMembership();drawRSIMonitor();};
 $('macdFlipCandleLimit').onchange=()=>{saveSettings();renderRsiMacdDashboardAlerts();};
 $('rsiMonitorEntryLimit').onchange=()=>{saveSettings();drawRSIMonitor();};
 $('monitorSoundEnabled').onchange=saveSettings;
