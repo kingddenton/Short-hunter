@@ -453,6 +453,14 @@ function playMonitorTone(tf,force=false){
  }catch(error){}
 }
 function triggerMonitorSound(tf){playMonitorTone(tf,false);}
+function updateRsiRangeMonitorSound(symbol,tf,rsi){
+ if(tf!=='3m'&&tf!=='5m')return;
+ const minRaw=$('rsiMonitorMin').value.trim(),maxRaw=$('rsiMonitorMax').value.trim();
+ const min=Number(minRaw),max=Number(maxRaw),valid=minRaw!==''&&maxRaw!==''&&Number.isFinite(min)&&Number.isFinite(max)&&min>=0&&max<=100&&min<=max;
+ const key=symbol+'|'+tf;
+ if(!valid||rsi<min||rsi>max){monitorSoundActive.delete(key);return;}
+ if(!monitorSoundActive.has(key)){monitorSoundActive.add(key);triggerMonitorSound(tf);}
+}
 function connectFullMarketMonitorChunk(index,symbols){
  if(monitorWsStopped||!running||!symbols.length)return;
  const streams=symbols.flatMap(symbol=>['3m','5m'].map(tf=>symbol.toLowerCase()+'@kline_'+tf));
@@ -513,6 +521,7 @@ function cacheKlineEvent(k,fullMarketOnly=false){
    const series=calculateRsiSeries(monitorCandles,14),value=series[series.length-1];
    if(Number.isFinite(value)){
     rsiMonitorStates.set(k.s+'|'+k.i,{symbol:k.s,tf:k.i,rsi:value,time:Number(k.T)});
+    updateRsiRangeMonitorSound(k.s,k.i,value);
     drawRSIMonitor();
     renderRsiMacdDashboardAlerts();
    }
@@ -694,7 +703,7 @@ function updateMacdFlipMonitor(symbol,tf,candles){
   const existing=macdFlipEntries.get(key);
   if(Number.isFinite(prior)&&prior<0&&Number.isFinite(h)&&h>0&&Number.isFinite(rsi[i])){
    macdFlipEntries.set(key,{symbol,tf,rsi:rsi[i],count:1,time:candles[i].closeTime});
-   if(!monitorSoundActive.has(key)){monitorSoundActive.add(key);triggerMonitorSound(tf);}
+   // Sound is handled by the dedicated 3m/5m RSI range monitor, not MACD flips.
   }else if(existing){
    if(count>0&&count<=Math.max(1,Math.min(20,Math.floor(Number($('macdFlipCandleLimit').value)||7)))){
     existing.count=count;
