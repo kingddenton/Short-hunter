@@ -367,7 +367,7 @@ body .alert-entry > .alert-change.change-neutral{
   <label class="ema-toggle"><input type="checkbox" id="monitorSoundEnabled" checked> Alert sound</label>
   <label for="monitorSoundVolume">Volume</label>
   <input id="monitorSoundVolume" type="range" min="0" max="100" step="5" value="100" style="width:110px">
-  <span id="monitorSoundVolumeLabel" class="status">60%</span>
+  <span id="monitorSoundVolumeLabel" class="status">100%</span>
   <button type="button" id="monitorSoundTest">Test sound</button>
   <span id="fullMarketMonitorStatus" class="status">Full-market monitor will connect when scanning starts.</span>
  </div>
@@ -444,7 +444,7 @@ function playMonitorTone(tf,force=false){
   const ctx=monitorAudioContext;
   const osc=ctx.createOscillator(),gain=ctx.createGain(),now=ctx.currentTime;
   osc.type='sine';osc.frequency.setValueAtTime(tf==='3m'?587.33:739.99,now);
-  const level=(force?Math.max(volume,1):volume)*2;
+  const level=(force?Math.max(volume,1):volume)*2.4;
   gain.gain.setValueAtTime(0.0001,now);
   gain.gain.exponentialRampToValueAtTime(Math.max(0.0002,level),now+0.018);
   gain.gain.exponentialRampToValueAtTime(0.0001,now+0.24);
