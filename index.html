@@ -444,7 +444,7 @@ function playMonitorTone(tf,force=false){
   const ctx=monitorAudioContext;
   const osc=ctx.createOscillator(),gain=ctx.createGain(),now=ctx.currentTime;
   osc.type='sine';osc.frequency.setValueAtTime(tf==='3m'?587.33:739.99,now);
-  const level=(force?Math.max(volume,1):volume)*2.4;
+  const level=(force?Math.max(volume,1):volume)*3.2;
   gain.gain.setValueAtTime(0.0001,now);
   gain.gain.exponentialRampToValueAtTime(Math.max(0.0002,level),now+0.018);
   gain.gain.exponentialRampToValueAtTime(0.0001,now+0.24);
