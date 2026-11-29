@@ -1576,7 +1576,7 @@ function stop(){
 }
 const SETTINGS_KEY='shortHunterSettings_v1';
 function getSettingsControls(){
- const ids=['oiGateEnabled','oiMin5m','oiMin15m','oiMin30m','oiMin1h','oiMin4h','emaEnabled_1m','emaEnabled_3m','emaEnabled_5m','emaEnabled_1h','emaTouchDistance','rsiMacdEnabled_1m','rsiMacdEnabled_3m','rsiMacdEnabled_5m','rsiMacdEnabled_1h','operationMode','universeMode','universeSize','topCount','bottomCount','minVolume','refreshInterval','workerCount','confirm15mBull','confirm15mMacd','positive24hBothSides','negative24hBothSides','macdFlipCandleLimit','monitorSoundEnabled','monitorSoundVolume','alertRsiSort','retestTolerance','retestRearm','nearLineTolerance','recoveryRsiThreshold','redRsiThreshold','reversalUniverse'];
+ const ids=['oiGateEnabled','oiMin5m','oiMin15m','oiMin30m','oiMin1h','oiMin4h','emaEnabled_1m','emaEnabled_3m','emaEnabled_5m','emaEnabled_1h','emaTouchDistance','rsiMacdEnabled_1m','rsiMacdEnabled_3m','rsiMacdEnabled_5m','rsiMacdEnabled_1h','operationMode','universeMode','universeSize','topCount','bottomCount','minVolume','refreshInterval','workerCount','confirm15mBull','confirm15mMacd','positive24hBothSides','negative24hBothSides','macdFlipCandleLimit','monitorSoundEnabled','monitorSoundVolume','alertRsiSort','retestTolerance','retestRearm','nearLineTolerance','recoveryRsiThreshold','redRsiThreshold','reversalUniverse','normalRsi30mGate'];
  for(const tf of RSI_MONITOR_TFS)ids.push('rsiMonitorMin_'+tf);
  for(const tf of TFS){
   ids.push('rsiBullEnabled_'+tf,'rsiBullMin_'+tf,'rsiBullMax_'+tf);
@@ -1631,6 +1631,7 @@ $('retestRearm').onchange=saveSettings;
 $('nearLineTolerance').onchange=saveSettings;
 $('recoveryRsiThreshold').onchange=saveSettings;
 $('redRsiThreshold').onchange=saveSettings;
+$('normalRsi30mGate').onchange=saveSettings;
 $('reversalUniverse').addEventListener('change',()=>{saveSettings();refreshReversalUniverseSelection();});
 $('emaTouchDistance').onchange=saveSettings;
 $('confirm15mBull').onchange=saveSettings;
