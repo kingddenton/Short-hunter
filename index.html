@@ -586,8 +586,11 @@ function cacheKlineEvent(k,fullMarketOnly=false){
  if(rows.length>120)rows.splice(0,rows.length-120);candleCache.set(key,rows);candleWsFresh.set(key,Date.now());scheduleMonitoredRender();
  // Feed all eight independent RSI alert boxes directly from Binance kline WebSocket events.
  if(running&&RSI_MONITOR_TFS.includes(k.i)){
-  const monitorCandles=rows.map(x=>({openTime:Number(x[0]),closeTime:Number(x[6]),h:Number(x[2]),l:Number(x[3]),c:Number(x[4])}));
-  if(monitorCandles.length>=16){
+  // LIVE mode includes the currently forming candle; CLOSED mode evaluates only completed candles.
+  const modeRows=operationMode==='live'?rows:rows.filter(x=>Number(x[6])<Date.now());
+  const monitorCandles=modeRows.map(x=>({openTime:Number(x[0]),closeTime:Number(x[6]),h:Number(x[2]),l:Number(x[3]),c:Number(x[4])}));
+  const shouldEvaluate=operationMode==='live'||k.x===true;
+  if(shouldEvaluate&&monitorCandles.length>=16){
    if((k.i==='3m'||k.i==='5m')&&k.x===true)updateMacdFlipMonitor(k.s,k.i,monitorCandles);
    const series=calculateRsiSeries(monitorCandles,14),value=series[series.length-1];
    if(Number.isFinite(value))updateRsiMonitorAlert(k.s,k.i,value,monitorCandles,k.x===true,false);
