@@ -466,16 +466,18 @@ function updateRsiMonitorAlert(symbol,tf,rsi,silent=false){
  rsiMonitorStates.set(key,{symbol,tf,rsi,time:Date.now()});
  const entries=rsiMonitorAlerts.get(tf);
  if(entries.has(symbol)){
+  // Once admitted, keep the coin even below the threshold and always report its latest RSI.
   entries.set(symbol,{symbol,rsi});
- }else if(above&&!wasAbove){
+ }else if(above){
+  // Keep qualifying candidates eligible to replace the weakest entry if their RSI rises later.
   if(entries.size<5)entries.set(symbol,{symbol,rsi});
   else{
    let weakest=null;
    for(const entry of entries.values())if(!weakest||entry.rsi<weakest.rsi)weakest=entry;
    if(weakest&&rsi>weakest.rsi){entries.delete(weakest.symbol);entries.set(symbol,{symbol,rsi});}
   }
-  if(!silent&&(tf==='3m'||tf==='5m'))triggerMonitorSound(tf);
  }
+ if(above&&!wasAbove&&!silent&&(tf==='3m'||tf==='5m'))triggerMonitorSound(tf);
  scheduleRsiMonitorRender();
 }
 function drawRSIMonitor(){
