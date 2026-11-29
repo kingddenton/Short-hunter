@@ -945,7 +945,10 @@ function drawRSIMonitor(){
   const target=$('rsiMonitorList_'+tf),entries=rsiMonitorAlerts.get(tf);
   if(!target||!entries)continue;
   const visible=[...entries.values()].sort((a,b)=>b.rsi-a.rsi).slice(0,5);
-  target.innerHTML=visible.length?visible.map(x=>'<div class="rsi-monitor-row"><span class="symbol">'+x.symbol+'</span><span class="monitor-value">'+x.rsi.toFixed(1)+'</span></div>').join(''):'<div class="empty">No qualifying coins</div>';
+  target.innerHTML=visible.length?visible.map(x=>{
+   const alertClass=x.type==='macd'?' rsi-macd-contracted':(x.type==='recovery'?' rsi-recovery-alert':'');
+   return '<div class="rsi-monitor-row"><span class="symbol'+alertClass+'">'+x.symbol+'</span><span class="monitor-value'+alertClass+'">'+x.rsi.toFixed(1)+'</span></div>';
+  }).join(''):'<div class="empty">No qualifying coins</div>';
  }
 }
 async function getJson(url){
