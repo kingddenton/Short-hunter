@@ -354,6 +354,8 @@ body .alert-entry > .alert-change.change-neutral{
   <div class="rsi-monitor-card"><div class="rsi-monitor-head"><strong>1M</strong><label>Min RSI <input id="rsiMonitorMin_1m" type="number" min="0" max="100" step="0.1" value="0"></label></div><div class="rsi-monitor-list" id="rsiMonitorList_1m"><div class="empty">Waiting for qualifying coins</div></div></div><div class="rsi-monitor-card"><div class="rsi-monitor-head"><strong>3M</strong><label>Min RSI <input id="rsiMonitorMin_3m" type="number" min="0" max="100" step="0.1" value="0"></label></div><div class="rsi-monitor-list" id="rsiMonitorList_3m"><div class="empty">Waiting for qualifying coins</div></div></div><div class="rsi-monitor-card"><div class="rsi-monitor-head"><strong>5M</strong><label>Min RSI <input id="rsiMonitorMin_5m" type="number" min="0" max="100" step="0.1" value="0"></label></div><div class="rsi-monitor-list" id="rsiMonitorList_5m"><div class="empty">Waiting for qualifying coins</div></div></div><div class="rsi-monitor-card"><div class="rsi-monitor-head"><strong>15M</strong><label>Min RSI <input id="rsiMonitorMin_15m" type="number" min="0" max="100" step="0.1" value="0"></label></div><div class="rsi-monitor-list" id="rsiMonitorList_15m"><div class="empty">Waiting for qualifying coins</div></div></div><div class="rsi-monitor-card"><div class="rsi-monitor-head"><strong>30M</strong><label>Min RSI <input id="rsiMonitorMin_30m" type="number" min="0" max="100" step="0.1" value="0"></label></div><div class="rsi-monitor-list" id="rsiMonitorList_30m"><div class="empty">Waiting for qualifying coins</div></div></div><div class="rsi-monitor-card"><div class="rsi-monitor-head"><strong>1H</strong><label>Min RSI <input id="rsiMonitorMin_1h" type="number" min="0" max="100" step="0.1" value="0"></label></div><div class="rsi-monitor-list" id="rsiMonitorList_1h"><div class="empty">Waiting for qualifying coins</div></div></div><div class="rsi-monitor-card"><div class="rsi-monitor-head"><strong>2H</strong><label>Min RSI <input id="rsiMonitorMin_2h" type="number" min="0" max="100" step="0.1" value="0"></label></div><div class="rsi-monitor-list" id="rsiMonitorList_2h"><div class="empty">Waiting for qualifying coins</div></div></div><div class="rsi-monitor-card"><div class="rsi-monitor-head"><strong>4H</strong><label>Min RSI <input id="rsiMonitorMin_4h" type="number" min="0" max="100" step="0.1" value="0"></label></div><div class="rsi-monitor-list" id="rsiMonitorList_4h"><div class="empty">Waiting for qualifying coins</div></div></div>
  </div>
  <div class="monitor-controls" style="margin-top:10px">
+  <label for="macdFlipCandleLimit">MACD flip candles</label>
+  <input id="macdFlipCandleLimit" type="number" min="1" max="20" step="1" value="7" style="width:70px">
   <label class="ema-toggle"><input type="checkbox" id="monitorSoundEnabled" checked> 3m / 5m alert sound</label>
   <label for="monitorSoundVolume">Volume</label>
   <input id="monitorSoundVolume" type="range" min="0" max="100" step="5" value="100" style="width:110px">
@@ -729,17 +731,14 @@ function updateMacdFlipMonitor(symbol,tf,candles){
  renderRsiMacdDashboardAlerts();
 }
 function renderRsiMacdDashboardAlerts(){
- const minRaw=$('rsiMonitorMin').value.trim(),maxRaw=$('rsiMonitorMax').value.trim();
- const min=Number(minRaw),max=Number(maxRaw);
- const valid=minRaw!==''&&maxRaw!==''&&Number.isFinite(min)&&Number.isFinite(max)&&min>=0&&max<=100&&min<=max;
  for(const tf of ['3m','5m']){
   const el=$('rsi-monitor-'+tf);if(!el)continue;
-  if(!valid){el.innerHTML='<div class="empty">Check RSI range</div>';continue;}
+  const threshold=readRsiMonitorMinimum(tf);
+  if(!threshold.valid){el.innerHTML='<div class="empty">Check RSI minimum</div>';continue;}
   const flips=[...macdFlipEntries.values()].filter(x=>x.tf===tf).sort((a,b)=>b.time-a.time).slice(0,5);
   const flipSymbols=new Set(flips.map(x=>x.symbol));
-  const matches=[...rsiMonitorStates.values()].filter(x=>x.tf===tf&&x.rsi>=min&&x.rsi<=max&&!flipSymbols.has(x.symbol)).sort((a,b)=>b.rsi-a.rsi);
-  // Each timeframe window has a hard total cap of 5 rows, including MACD-flip entries.
-   const visible=matches.slice(0,Math.max(0,5-flips.length));
+  const matches=[...rsiMonitorStates.values()].filter(x=>x.tf===tf&&x.rsi>threshold.min&&!flipSymbols.has(x.symbol)).sort((a,b)=>b.rsi-a.rsi);
+  const visible=matches.slice(0,Math.max(0,5-flips.length));
   const flipHtml=flips.map(x=>'<div class="rsi-compact-item rsi-3m-single-line" style="color:#83bdff"><span class="monitor-alert-coin" style="color:#83bdff">'+x.symbol+'</span><span class="rsi-compact-value" style="color:#83bdff">'+x.rsi.toFixed(1)+'</span><span class="rsi-compact-value" style="color:#83bdff">+'+x.count+'</span></div>').join('');
   const rsiHtml=visible.map(x=>{
    if(tf!=='3m')return '<div class="rsi-compact-item"><span class="monitor-alert-coin">'+x.symbol+'</span><span class="rsi-compact-value">'+x.rsi.toFixed(1)+'</span></div>';
@@ -748,7 +747,7 @@ function renderRsiMacdDashboardAlerts(){
    const changeClass=Number.isFinite(change)?(change>0?'change-positive':change<0?'change-negative':'change-neutral'):'change-neutral';
    return '<div class="rsi-compact-item rsi-3m-single-line"><span class="monitor-alert-coin">'+x.symbol+'</span><span class="rsi-compact-value">'+x.rsi.toFixed(1)+'</span><span class="rsi-compact-change '+changeClass+'">'+changeText+'</span></div>';
   }).join('');
-  el.innerHTML=flipHtml||rsiHtml?'<div class="rsi-compact-list">'+flipHtml+rsiHtml+'</div>':'<div class="empty">No coins in range</div>';
+  el.innerHTML=flipHtml||rsiHtml?'<div class="rsi-compact-list">'+flipHtml+rsiHtml+'</div>':'<div class="empty">No coins above RSI minimum</div>';
  }
 }
 function addRsiMacdAlert(tf,type,symbol,rsi,hist,time){
@@ -851,17 +850,12 @@ function displaySidePass(alert,side){
  }
 }
 function drawRSIMonitor(){
- const tf=$('rsiMonitorTf').value;
- const minRaw=$('rsiMonitorMin').value.trim(),maxRaw=$('rsiMonitorMax').value.trim();
- const min=Number(minRaw),max=Number(maxRaw);
- const valid=minRaw!==''&&maxRaw!==''&&Number.isFinite(min)&&Number.isFinite(max)&&min>=0&&max<=100&&min<=max;
- const all=[...rsiMonitorStates.values()].filter(x=>x.tf===tf);
- const matches=valid?all.filter(x=>x.rsi>=min&&x.rsi<=max).sort((a,b)=>b.rsi-a.rsi):[];
- const entryLimit=Math.max(1,Math.min(50,Math.floor(Number($('rsiMonitorEntryLimit').value)||7)));
- const visible=matches.slice(0,entryLimit);
- renderRsiMacdDashboardAlerts();
- $('rsiMonitorCount').textContent=valid?visible.length+' shown · '+matches.length+' in range · '+all.length+' RSI values received':'Enter a valid RSI range (0–100)';
- $('rsiMonitorResults').innerHTML=visible.length?visible.map(x=>'<div class="monitor-coin"><span class="symbol">'+x.symbol+'</span><span class="monitor-value">'+x.rsi.toFixed(1)+'</span></div>').join(''):'<div class="empty">'+(valid?'No coins currently match this RSI range.':'Check the minimum and maximum values.')+'</div>';
+ for(const tf of RSI_MONITOR_TFS){
+  const target=$('rsiMonitorList_'+tf),entries=rsiMonitorAlerts.get(tf);
+  if(!target||!entries)continue;
+  const visible=[...entries.values()].sort((a,b)=>b.rsi-a.rsi).slice(0,5);
+  target.innerHTML=visible.length?visible.map(x=>'<div class="rsi-monitor-row"><span class="symbol">'+x.symbol+'</span><span class="monitor-value">'+x.rsi.toFixed(1)+'</span></div>').join(''):'<div class="empty">No qualifying coins</div>';
+ }
 }
 async function getJson(url){
  performance.restRequests++;
@@ -1374,7 +1368,7 @@ function stop(){
 }
 const SETTINGS_KEY='shortHunterSettings_v1';
 function getSettingsControls(){
- const ids=['oiGateEnabled','oiMin5m','oiMin15m','oiMin30m','oiMin1h','oiMin4h','emaEnabled_1m','emaEnabled_3m','emaEnabled_5m','emaEnabled_1h','emaTouchDistance','rsiMacdEnabled_1m','rsiMacdEnabled_3m','rsiMacdEnabled_5m','rsiMacdEnabled_1h','operationMode','universeMode','universeSize','topCount','bottomCount','minVolume','refreshInterval','workerCount','confirm15mBull','confirm15mMacd','positive24hBothSides','negative24hBothSides','monitorSoundEnabled','monitorSoundVolume','alertRsiSort','retestTolerance','retestRearm','nearLineTolerance'];
+ const ids=['oiGateEnabled','oiMin5m','oiMin15m','oiMin30m','oiMin1h','oiMin4h','emaEnabled_1m','emaEnabled_3m','emaEnabled_5m','emaEnabled_1h','emaTouchDistance','rsiMacdEnabled_1m','rsiMacdEnabled_3m','rsiMacdEnabled_5m','rsiMacdEnabled_1h','operationMode','universeMode','universeSize','topCount','bottomCount','minVolume','refreshInterval','workerCount','confirm15mBull','confirm15mMacd','positive24hBothSides','negative24hBothSides','macdFlipCandleLimit','monitorSoundEnabled','monitorSoundVolume','alertRsiSort','retestTolerance','retestRearm','nearLineTolerance'];
  for(const tf of RSI_MONITOR_TFS)ids.push('rsiMonitorMin_'+tf);
  for(const tf of TFS){
   ids.push('rsiBullEnabled_'+tf,'rsiBullMin_'+tf,'rsiBullMax_'+tf);
@@ -1417,6 +1411,7 @@ function loadSettings(){
  }
 }
 for(const tf of RSI_MONITOR_TFS)$('rsiMonitorMin_'+tf).onchange=()=>{saveSettings();};
+$('macdFlipCandleLimit').onchange=()=>{saveSettings();renderRsiMacdDashboardAlerts();};
 $('monitorSoundEnabled').onchange=saveSettings;
 $('monitorSoundVolume').oninput=()=>{$('monitorSoundVolumeLabel').textContent=$('monitorSoundVolume').value+'%';saveSettings();};
 $('monitorSoundTest').onclick=()=>playMonitorTone('3m',true);
