@@ -82,7 +82,7 @@ button.primary{background:#245cba;border-color:#3476db}button.stop{background:#5
 .rsi-fields{display:grid;grid-template-columns:1fr 1fr;gap:7px}
 .rsi-fields label{display:block;font-size:11px;color:var(--muted);margin-bottom:4px}
 .rsi-fields input{width:100%;min-width:0;background:#0b1020;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:7px}
-.monitor-panel{margin:14px 0}.perf-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}.perf-metric{background:#0e1729;border:1px solid var(--line);border-radius:8px;padding:9px;min-width:0}.perf-metric span{display:block;color:var(--muted);font-size:11px}.perf-metric strong{display:block;font-size:16px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.perf-table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px}.perf-table th,.perf-table td{text-align:left;padding:6px;border-top:1px solid var(--line)}.perf-table th{color:var(--muted)}@media(max-width:650px){.perf-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}.monitor-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0}.monitor-controls label{font-size:12px;color:var(--muted)}.monitor-controls select,.monitor-controls input{background:#0b1020;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:8px;min-width:88px}.monitor-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:7px;margin-top:10px}.monitor-coin{display:flex;justify-content:space-between;gap:8px;padding:9px;background:#0e1729;border:1px solid var(--line);border-radius:8px;font-size:13px}.monitor-value{font-weight:750;color:#67b7ff;font-variant-numeric:tabular-nums}
+.monitor-panel{margin:14px 0}.rsi-monitor-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}.rsi-monitor-card{background:#0e1729;border:1px solid var(--line);border-radius:9px;padding:9px;min-width:0}.rsi-monitor-head{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:7px}.rsi-monitor-head strong{font-size:13px;letter-spacing:.4px}.rsi-monitor-head label{display:flex;align-items:center;gap:5px;color:var(--muted);font-size:11px;white-space:nowrap}.rsi-monitor-head input{width:58px;min-width:0;background:#0b1020;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px}.rsi-monitor-list{min-height:112px}.rsi-monitor-row{display:flex;justify-content:space-between;gap:6px;padding:6px 0;border-top:1px solid #24314a;font-size:12px}.rsi-monitor-row:first-child{border-top:0}.rsi-monitor-row .symbol{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rsi-monitor-row .monitor-value{font-weight:800;color:#83bdff;font-variant-numeric:tabular-nums}@media(max-width:900px){.rsi-monitor-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:480px){.rsi-monitor-card{padding:7px}.rsi-monitor-head input{width:52px}}.perf-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}.perf-metric{background:#0e1729;border:1px solid var(--line);border-radius:8px;padding:9px;min-width:0}.perf-metric span{display:block;color:var(--muted);font-size:11px}.perf-metric strong{display:block;font-size:16px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.perf-table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px}.perf-table th,.perf-table td{text-align:left;padding:6px;border-top:1px solid var(--line)}.perf-table th{color:var(--muted)}@media(max-width:650px){.perf-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}.monitor-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0}.monitor-controls label{font-size:12px;color:var(--muted)}.monitor-controls select,.monitor-controls input{background:#0b1020;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:8px;min-width:88px}.monitor-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:7px;margin-top:10px}.monitor-coin{display:flex;justify-content:space-between;gap:8px;padding:9px;background:#0e1729;border:1px solid var(--line);border-radius:8px;font-size:13px}.monitor-value{font-weight:750;color:#67b7ff;font-variant-numeric:tabular-nums}
 .verify{margin:0 0 14px}.verify h2{font-size:15px;margin:0 0 9px}.verify table{width:100%;border-collapse:collapse;font-size:12px}.verify th,.verify td{text-align:left;padding:7px 8px;border-top:1px solid var(--line)}.verify th{color:var(--muted);font-weight:600}.verify td{font-variant-numeric:tabular-nums}.verify .tf{font-weight:750}.transition{color:var(--muted);font-size:11px}
 @media(max-width:1100px){.grid{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-areas:"tf15bull tf15bear tf5bull" "tf5bear monitor3 monitor3" "tf1bull tf1bear tf3bull" "tf3bear monitor5 monitor5"}}
 @media(max-width:650px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"tf15bull tf15bear" "tf5bull tf5bear" "monitor3 monitor3" "tf1bull tf1bear" "tf3bull tf3bear" "monitor5 monitor5"}header{padding:13px}main{padding:10px}}
@@ -348,30 +348,19 @@ body .alert-entry > .alert-change.change-neutral{
  </div>
 </section>
 <section class="panel monitor-panel">
- <h2 style="font-size:15px;margin:0">3m / 5m RSI MONITOR</h2>
- <p class="intro" style="color:var(--muted);font-size:12px;margin:5px 0">Independent full-market RSI(14) monitor for active USDⓈ-M USDT perpetuals. It runs separately from the selected Supertrend universe and uses completed 3m/5m candles.</p>
- <div class="monitor-controls">
-  <label for="rsiMonitorTf">Timeframe</label>
-  <select id="rsiMonitorTf"><option value="3m" selected>3m</option><option value="5m">5m</option></select>
-  <label for="rsiMonitorMin">Minimum RSI</label>
-  <input id="rsiMonitorMin" type="number" min="0" max="100" step="0.1" value="0">
-  <label for="rsiMonitorMax">Maximum RSI</label>
-  <input id="rsiMonitorMax" type="number" min="0" max="100" step="0.1" value="100">
-  <label for="macdFlipCandleLimit">MACD flip display candles</label>
-  <input id="macdFlipCandleLimit" type="number" min="1" max="20" step="1" value="7" style="width:70px">
-  <label for="rsiMonitorEntryLimit">Maximum entries</label>
-  <input id="rsiMonitorEntryLimit" type="number" min="1" max="50" step="1" value="7" style="width:70px">
-  <span class="status" id="rsiMonitorCount">Waiting for scan</span>
+ <h2 style="font-size:15px;margin:0 0 8px">LIVE RSI ALERT MONITORS</h2>
+ <p class="intro" style="color:var(--muted);font-size:12px;margin:5px 0 10px">Binance Futures live WebSocket RSI(14) · eligible USDT perpetuals with the existing minimum 24H quote-volume filter.</p>
+ <div class="rsi-monitor-grid" id="rsiMonitorGrid">
+  <div class="rsi-monitor-card"><div class="rsi-monitor-head"><strong>1M</strong><label>Min RSI <input id="rsiMonitorMin_1m" type="number" min="0" max="100" step="0.1" value="0"></label></div><div class="rsi-monitor-list" id="rsiMonitorList_1m"><div class="empty">Waiting for qualifying coins</div></div></div><div class="rsi-monitor-card"><div class="rsi-monitor-head"><strong>3M</strong><label>Min RSI <input id="rsiMonitorMin_3m" type="number" min="0" max="100" step="0.1" value="0"></label></div><div class="rsi-monitor-list" id="rsiMonitorList_3m"><div class="empty">Waiting for qualifying coins</div></div></div><div class="rsi-monitor-card"><div class="rsi-monitor-head"><strong>5M</strong><label>Min RSI <input id="rsiMonitorMin_5m" type="number" min="0" max="100" step="0.1" value="0"></label></div><div class="rsi-monitor-list" id="rsiMonitorList_5m"><div class="empty">Waiting for qualifying coins</div></div></div><div class="rsi-monitor-card"><div class="rsi-monitor-head"><strong>15M</strong><label>Min RSI <input id="rsiMonitorMin_15m" type="number" min="0" max="100" step="0.1" value="0"></label></div><div class="rsi-monitor-list" id="rsiMonitorList_15m"><div class="empty">Waiting for qualifying coins</div></div></div><div class="rsi-monitor-card"><div class="rsi-monitor-head"><strong>30M</strong><label>Min RSI <input id="rsiMonitorMin_30m" type="number" min="0" max="100" step="0.1" value="0"></label></div><div class="rsi-monitor-list" id="rsiMonitorList_30m"><div class="empty">Waiting for qualifying coins</div></div></div><div class="rsi-monitor-card"><div class="rsi-monitor-head"><strong>1H</strong><label>Min RSI <input id="rsiMonitorMin_1h" type="number" min="0" max="100" step="0.1" value="0"></label></div><div class="rsi-monitor-list" id="rsiMonitorList_1h"><div class="empty">Waiting for qualifying coins</div></div></div><div class="rsi-monitor-card"><div class="rsi-monitor-head"><strong>2H</strong><label>Min RSI <input id="rsiMonitorMin_2h" type="number" min="0" max="100" step="0.1" value="0"></label></div><div class="rsi-monitor-list" id="rsiMonitorList_2h"><div class="empty">Waiting for qualifying coins</div></div></div><div class="rsi-monitor-card"><div class="rsi-monitor-head"><strong>4H</strong><label>Min RSI <input id="rsiMonitorMin_4h" type="number" min="0" max="100" step="0.1" value="0"></label></div><div class="rsi-monitor-list" id="rsiMonitorList_4h"><div class="empty">Waiting for qualifying coins</div></div></div>
  </div>
- <div class="monitor-controls" style="margin-top:8px">
-  <label class="ema-toggle"><input type="checkbox" id="monitorSoundEnabled" checked> Alert sound</label>
+ <div class="monitor-controls" style="margin-top:10px">
+  <label class="ema-toggle"><input type="checkbox" id="monitorSoundEnabled" checked> 3m / 5m alert sound</label>
   <label for="monitorSoundVolume">Volume</label>
   <input id="monitorSoundVolume" type="range" min="0" max="100" step="5" value="100" style="width:110px">
   <span id="monitorSoundVolumeLabel" class="status">100%</span>
   <button type="button" id="monitorSoundTest">Test sound</button>
-  <span id="fullMarketMonitorStatus" class="status">Full-market monitor will connect when scanning starts.</span>
+  <span class="status" id="fullMarketMonitorStatus">Full-market monitor will connect when scanning starts.</span>
  </div>
- <div id="rsiMonitorResults" class="monitor-list"><div class="empty">Run a scan to populate the RSI monitor.</div></div>
 </section>
 <details class="panel verify"><summary style="cursor:pointer;font-size:15px;font-weight:750;list-style:none">REVERSAL DETECTION CHECK</summary><div id="verification" class="status" style="margin-top:9px">Run a scan to see candle-check results.</div></details>
 <div id="alertFilterBar"></div>
@@ -388,6 +377,7 @@ const emaWatchState=new Map();
 const EMA_TOUCH_ALERTS=new Map();
 const emaTouchArmed=new Map();
 const RSI_MACD_TFS=['1m','3m','5m','1h'];
+const RSI_MONITOR_TFS=['1m','3m','5m','15m','30m','1h','2h','4h'];
 const RSI_MACD_ALERTS=new Map();
 const rsiMacdLastProcessed=new Map();
 const $=id=>document.getElementById(id);
@@ -399,6 +389,8 @@ const macdCandleCounts=new Map();
 let alertRsiSortMode='newest';
 const supertrend15mDirections=new Map();
 const rsiMonitorStates=new Map();
+const rsiMonitorAlerts=new Map(RSI_MONITOR_TFS.map(tf=>[tf,new Map()]));
+const rsiMonitorAboveThreshold=new Map();
 const macdFlipEntries=new Map();
 const macdFlipLastProcessed=new Map();
 const monitorSoundActive=new Set();
@@ -454,29 +446,42 @@ function playMonitorTone(tf,force=false){
  }catch(error){}
 }
 function triggerMonitorSound(tf){playMonitorTone(tf,false);}
-function readRsiMonitorRange(){
- const minRaw=$('rsiMonitorMin').value.trim(),maxRaw=$('rsiMonitorMax').value.trim();
- const min=Number(minRaw),max=Number(maxRaw);
- return {min,max,valid:minRaw!==''&&maxRaw!==''&&Number.isFinite(min)&&Number.isFinite(max)&&min>=0&&max<=100&&min<=max};
+function readRsiMonitorMinimum(tf){
+ const el=$('rsiMonitorMin_'+tf),raw=el?el.value.trim():'';
+ const min=Number(raw);
+ return {min,valid:raw!==''&&Number.isFinite(min)&&min>=0&&min<=100};
 }
-function syncRsiMonitorRangeMembership(){
- const range=readRsiMonitorRange();
- for(const [key,state] of rsiMonitorStates){
-  rsiMonitorRangeMembership.set(key,range.valid&&state.rsi>=range.min&&state.rsi<=range.max);
+function updateRsiMonitorAlert(symbol,tf,rsi,silent=false){
+ if(!RSI_MONITOR_TFS.includes(tf)||!Number.isFinite(rsi))return;
+ const key=symbol+'|'+tf,threshold=readRsiMonitorMinimum(tf);
+ const above=threshold.valid&&rsi>threshold.min,wasAbove=rsiMonitorAboveThreshold.get(key)===true;
+ rsiMonitorAboveThreshold.set(key,above);
+ rsiMonitorStates.set(key,{symbol,tf,rsi,time:Date.now()});
+ const entries=rsiMonitorAlerts.get(tf);
+ if(entries.has(symbol)){
+  entries.set(symbol,{symbol,rsi});
+ }else if(above&&!wasAbove){
+  if(entries.size<5)entries.set(symbol,{symbol,rsi});
+  else{
+   let weakest=null;
+   for(const entry of entries.values())if(!weakest||entry.rsi<weakest.rsi)weakest=entry;
+   if(weakest&&rsi>weakest.rsi){entries.delete(weakest.symbol);entries.set(symbol,{symbol,rsi});}
+  }
+  if(!silent&&(tf==='3m'||tf==='5m'))triggerMonitorSound(tf);
  }
+ drawRSIMonitor();
 }
-function updateRsiRangeMonitorSound(symbol,tf,rsi,silent=false){
- if(tf!=='3m'&&tf!=='5m')return;
- const range=readRsiMonitorRange(),key=symbol+'|'+tf;
- const inside=range.valid&&rsi>=range.min&&rsi<=range.max;
- const wasInside=rsiMonitorRangeMembership.get(key)===true;
- rsiMonitorRangeMembership.set(key,inside);
- if(silent||tf!==$('rsiMonitorTf').value||!inside||wasInside)return;
- triggerMonitorSound(tf);
+function drawRSIMonitor(){
+ for(const tf of RSI_MONITOR_TFS){
+  const target=$('rsiMonitorList_'+tf),entries=rsiMonitorAlerts.get(tf);
+  if(!target||!entries)continue;
+  const visible=[...entries.values()].sort((a,b)=>b.rsi-a.rsi).slice(0,5);
+  target.innerHTML=visible.length?visible.map(x=>'<div class="rsi-monitor-row"><span class="symbol">'+x.symbol+'</span><span class="monitor-value">'+x.rsi.toFixed(1)+'</span></div>').join(''):'<div class="empty">No qualifying coins</div>';
+ }
 }
 function connectFullMarketMonitorChunk(index,symbols){
  if(monitorWsStopped||!running||!symbols.length)return;
- const streams=symbols.flatMap(symbol=>['3m','5m'].map(tf=>symbol.toLowerCase()+'@kline_'+tf));
+ const streams=symbols.flatMap(symbol=>RSI_MONITOR_TFS.map(tf=>symbol.toLowerCase()+'@kline_'+tf));
  const ws=new WebSocket('wss://fstream.binance.com/market/stream?streams='+streams.join('/'));let wasOpen=false;monitorWs.set(index,ws);
  ws.onopen=()=>{if(monitorWs.get(index)!==ws)return;wasOpen=true;monitorWsOpen++;monitorWsRetry.set(index,1000);scheduleMonitoredRender();};
  ws.onmessage=event=>{if(monitorWs.get(index)!==ws)return;try{const payload=JSON.parse(event.data);if(payload.data&&payload.data.k)cacheKlineEvent(payload.data.k,true)}catch(error){}};
@@ -484,11 +489,11 @@ function connectFullMarketMonitorChunk(index,symbols){
  ws.onclose=()=>{if(monitorWs.get(index)!==ws)return;monitorWs.delete(index);if(wasOpen)monitorWsOpen=Math.max(0,monitorWsOpen-1);scheduleMonitoredRender();if(monitorWsStopped||!running)return;const delay=monitorWsRetry.get(index)||1000;monitorWsRetry.set(index,Math.min(delay*2,30000));setTimeout(()=>connectFullMarketMonitorChunk(index,symbols),delay);};
 }
 function updateFullMarketMonitorStream(allSymbols,coreSymbols){
- const coreSet=new Set(coreSymbols),next=[...new Set(allSymbols)].filter(symbol=>!coreSet.has(symbol)).sort(),key=next.join(','),chunkSize=350,total=Math.ceil(next.length/chunkSize);
+ const coreSet=new Set(coreSymbols),next=[...new Set(allSymbols)].filter(symbol=>!coreSet.has(symbol)).sort(),key=next.join(','),chunkSize=100,total=Math.ceil(next.length/chunkSize);
  if(key===monitorWsSymbolsKey&&monitorWs.size===total&&[...monitorWs.values()].every(ws=>ws.readyState===WebSocket.OPEN||ws.readyState===WebSocket.CONNECTING))return;
  monitorWsSymbolsKey=key;monitorWsStopped=false;closeFullMarketMonitorSockets();monitorWsRetry.clear();
  for(let i=0;i<total;i++)connectFullMarketMonitorChunk(i,next.slice(i*chunkSize,(i+1)*chunkSize));
- $('fullMarketMonitorStatus').textContent='Full market: '+allSymbols.length+' USDT perpetuals · '+next.length+' on dedicated 3m/5m streams · '+total+' monitor connections.';
+ $('fullMarketMonitorStatus').textContent='Full market: '+allSymbols.length+' volume-qualified USDT perpetuals · '+next.length+' on dedicated 8-timeframe streams · '+total+' monitor connections.';
 }
 async function seedFullMarketMonitorPair(symbol,tf,generation){
  const key=symbol+'|'+tf;
@@ -504,19 +509,19 @@ async function seedFullMarketMonitorPair(symbol,tf,generation){
   const closedRows=(candleCache.get(key)||[]).filter(row=>Number(row[6])<Date.now());
   if(closedRows.length<36)return;
   const candles=closedRows.map(row=>({openTime:Number(row[0]),closeTime:Number(row[6]),h:Number(row[2]),l:Number(row[3]),c:Number(row[4])}));
-  updateMacdFlipMonitor(symbol,tf,candles);
+  if(tf==='3m'||tf==='5m')updateMacdFlipMonitor(symbol,tf,candles);
   const values=calculateRsiSeries(candles,14),rsi=values[values.length-1];
-  if(Number.isFinite(rsi)){rsiMonitorStates.set(key,{symbol,tf,rsi,time:candles[candles.length-1].closeTime});updateRsiRangeMonitorSound(symbol,tf,rsi,true);}
+  if(Number.isFinite(rsi))updateRsiMonitorAlert(symbol,tf,rsi,true);
   monitorSeeded.add(key);
  }catch(error){}finally{monitorSeedInFlight.delete(key);}
 }
 function bootstrapFullMarketMonitor(symbols){
  if(monitorSeedQueueRunning)return;
  const generation=monitorSeedGeneration;
- const pending=symbols.flatMap(symbol=>['3m','5m'].map(tf=>({symbol,tf}))).filter(x=>!monitorSeeded.has(x.symbol+'|'+x.tf)&&!monitorSeedInFlight.has(x.symbol+'|'+x.tf));
+ const pending=symbols.flatMap(symbol=>RSI_MONITOR_TFS.map(tf=>({symbol,tf}))).filter(x=>!monitorSeeded.has(x.symbol+'|'+x.tf)&&!monitorSeedInFlight.has(x.symbol+'|'+x.tf));
  if(!pending.length)return;
  monitorSeedQueueRunning=true;
- (async()=>{let index=0;const workers=Array.from({length:6},async()=>{while(index<pending.length&&running&&generation===monitorSeedGeneration&&!rateLimited){const item=pending[index++];await seedFullMarketMonitorPair(item.symbol,item.tf,generation);}});await Promise.all(workers);monitorSeedQueueRunning=false;drawRSIMonitor();renderRsiMacdDashboardAlerts();$('fullMarketMonitorStatus').textContent='Full market: '+symbols.length+' USDT perpetuals · history seeded '+monitorSeeded.size+'/'+(symbols.length*2)+' timeframe feeds · live streams '+monitorWsOpen+'/'+monitorWs.size+'.';})();
+ (async()=>{let index=0;const workers=Array.from({length:6},async()=>{while(index<pending.length&&running&&generation===monitorSeedGeneration&&!rateLimited){const item=pending[index++];await seedFullMarketMonitorPair(item.symbol,item.tf,generation);}});await Promise.all(workers);monitorSeedQueueRunning=false;drawRSIMonitor();renderRsiMacdDashboardAlerts();$('fullMarketMonitorStatus').textContent='Full market: '+symbols.length+' volume-qualified USDT perpetuals · history seeded '+monitorSeeded.size+'/'+(symbols.length*RSI_MONITOR_TFS.length)+' timeframe feeds · live streams '+monitorWsOpen+'/'+monitorWs.size+'.';})();
 }
 function cacheKlineEvent(k,fullMarketOnly=false){
  if(!k||!k.s||!k.i)return;const key=k.s+'|'+k.i;
@@ -524,29 +529,23 @@ function cacheKlineEvent(k,fullMarketOnly=false){
  if(!row.every(Number.isFinite))return;const rows=candleCache.get(key)||[],index=rows.findIndex(x=>Number(x[0])===row[0]);
  if(index>=0)rows[index]=row;else rows.push(row);rows.sort((a,b)=>Number(a[0])-Number(b[0]));
  if(rows.length>120)rows.splice(0,rows.length-120);candleCache.set(key,rows);candleWsFresh.set(key,Date.now());scheduleMonitoredRender();
- // Feed the 3m/5m RSI-MACD monitor directly from Binance kline WebSocket events.
- if(running&&(k.i==='3m'||k.i==='5m')){
+ // Feed all eight independent RSI alert boxes directly from Binance kline WebSocket events.
+ if(running&&RSI_MONITOR_TFS.includes(k.i)){
   const monitorCandles=rows.map(x=>({openTime:Number(x[0]),closeTime:Number(x[6]),h:Number(x[2]),l:Number(x[3]),c:Number(x[4])}));
-  // The independent RSI Monitor uses the currently forming candle and refreshes on every WebSocket update.
   if(monitorCandles.length>=16){
-   // Keep MACD-flip detection restricted to confirmed candle closes; this change is only for RSI display.
-   if(k.x===true)updateMacdFlipMonitor(k.s,k.i,monitorCandles);
+   if((k.i==='3m'||k.i==='5m')&&k.x===true)updateMacdFlipMonitor(k.s,k.i,monitorCandles);
    const series=calculateRsiSeries(monitorCandles,14),value=series[series.length-1];
-   if(Number.isFinite(value)){
-    rsiMonitorStates.set(k.s+'|'+k.i,{symbol:k.s,tf:k.i,rsi:value,time:Number(k.T)});
-    updateRsiRangeMonitorSound(k.s,k.i,value);
-    drawRSIMonitor();
-    renderRsiMacdDashboardAlerts();
-   }
+   if(Number.isFinite(value))updateRsiMonitorAlert(k.s,k.i,value,false);
   }
-  // Keep the separate RSI-MACD event monitor behaviour and its enable switch.
-  if(!fullMarketOnly&&$('rsiMacdEnabled_'+k.i)&&$('rsiMacdEnabled_'+k.i).checked&&(operationMode==='live'||k.x===true)){
+  // Preserve the existing independent RSI-MACD event monitor behaviour.
+  if(!fullMarketOnly&&(k.i==='3m'||k.i==='5m')&&$('rsiMacdEnabled_'+k.i)&&$('rsiMacdEnabled_'+k.i).checked&&(operationMode==='live'||k.x===true)){
    processRsiMacdCandles(k.s,k.i,monitorCandles,operationMode==='live');
   }
+  if(k.i==='3m'||k.i==='5m')renderRsiMacdDashboardAlerts();
  }
 }
 function connectCoreChunk(index,symbols){
- if(coreWsStopped||!running)return;const intervals=[...new Set([...TFS,...EMA_TFS])];
+ if(coreWsStopped||!running)return;const intervals=[...new Set([...TFS,...EMA_TFS,...RSI_MONITOR_TFS])];
  const streams=symbols.flatMap(symbol=>intervals.map(tf=>symbol.toLowerCase()+'@kline_'+tf));
  const ws=new WebSocket('wss://fstream.binance.com/market/stream?streams='+streams.join('/'));let wasOpen=false;coreWs.set(index,ws);
  ws.onopen=()=>{if(coreWs.get(index)!==ws)return;wasOpen=true;coreWsOpen++;coreWsRetry.set(index,1000);status('WebSocket connected · '+coreWsOpen+' stream groups');scheduleMonitoredRender();};
@@ -895,6 +894,9 @@ async function getUniverse(){
  monitorMarketSymbols=eligible.map(x=>x.symbol);
  const eligibleMonitorSymbols=new Set(monitorMarketSymbols);
  for(const key of rsiMonitorStates.keys())if(!eligibleMonitorSymbols.has(key.split('|')[0]))rsiMonitorStates.delete(key);
+ for(const tf of RSI_MONITOR_TFS){const entries=rsiMonitorAlerts.get(tf);for(const symbol of entries.keys())if(!eligibleMonitorSymbols.has(symbol))entries.delete(symbol);}
+ for(const key of rsiMonitorAboveThreshold.keys())if(!eligibleMonitorSymbols.has(key.split('|')[0]))rsiMonitorAboveThreshold.delete(key);
+ for(const key of rsiMonitorRangeMembership.keys())if(!eligibleMonitorSymbols.has(key.split('|')[0]))rsiMonitorRangeMembership.delete(key);
  for(const key of macdFlipEntries.keys())if(!eligibleMonitorSymbols.has(key.split('|')[0])){macdFlipEntries.delete(key);monitorSoundActive.delete(key);}
  const ranked=[...eligible].sort((a,b)=>b.change-a.change);
  const size=Math.max(1,Number($('universeSize').value)||10);
@@ -1372,7 +1374,8 @@ function stop(){
 }
 const SETTINGS_KEY='shortHunterSettings_v1';
 function getSettingsControls(){
- const ids=['oiGateEnabled','oiMin5m','oiMin15m','oiMin30m','oiMin1h','oiMin4h','emaEnabled_1m','emaEnabled_3m','emaEnabled_5m','emaEnabled_1h','emaTouchDistance','rsiMacdEnabled_1m','rsiMacdEnabled_3m','rsiMacdEnabled_5m','rsiMacdEnabled_1h','operationMode','universeMode','universeSize','topCount','bottomCount','minVolume','refreshInterval','workerCount','confirm15mBull','confirm15mMacd','positive24hBothSides','negative24hBothSides','rsiMonitorTf','rsiMonitorMin','rsiMonitorMax','macdFlipCandleLimit','rsiMonitorEntryLimit','monitorSoundEnabled','monitorSoundVolume','alertRsiSort','retestTolerance','retestRearm','nearLineTolerance'];
+ const ids=['oiGateEnabled','oiMin5m','oiMin15m','oiMin30m','oiMin1h','oiMin4h','emaEnabled_1m','emaEnabled_3m','emaEnabled_5m','emaEnabled_1h','emaTouchDistance','rsiMacdEnabled_1m','rsiMacdEnabled_3m','rsiMacdEnabled_5m','rsiMacdEnabled_1h','operationMode','universeMode','universeSize','topCount','bottomCount','minVolume','refreshInterval','workerCount','confirm15mBull','confirm15mMacd','positive24hBothSides','negative24hBothSides','monitorSoundEnabled','monitorSoundVolume','alertRsiSort','retestTolerance','retestRearm','nearLineTolerance'];
+ for(const tf of RSI_MONITOR_TFS)ids.push('rsiMonitorMin_'+tf);
  for(const tf of TFS){
   ids.push('rsiBullEnabled_'+tf,'rsiBullMin_'+tf,'rsiBullMax_'+tf);
   ids.push('rsiBearEnabled_'+tf,'rsiBearMin_'+tf,'rsiBearMax_'+tf);
@@ -1413,11 +1416,7 @@ function loadSettings(){
   status('Saved settings could not be restored · '+error.message);
  }
 }
-$('rsiMonitorTf').onchange=drawRSIMonitor;
-$('rsiMonitorMin').oninput=()=>{syncRsiMonitorRangeMembership();drawRSIMonitor();};
-$('rsiMonitorMax').oninput=()=>{syncRsiMonitorRangeMembership();drawRSIMonitor();};
-$('macdFlipCandleLimit').onchange=()=>{saveSettings();renderRsiMacdDashboardAlerts();};
-$('rsiMonitorEntryLimit').onchange=()=>{saveSettings();drawRSIMonitor();};
+for(const tf of RSI_MONITOR_TFS)$('rsiMonitorMin_'+tf).onchange=()=>{saveSettings();};
 $('monitorSoundEnabled').onchange=saveSettings;
 $('monitorSoundVolume').oninput=()=>{$('monitorSoundVolumeLabel').textContent=$('monitorSoundVolume').value+'%';saveSettings();};
 $('monitorSoundTest').onclick=()=>playMonitorTone('3m',true);
