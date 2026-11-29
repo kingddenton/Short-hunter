@@ -129,6 +129,10 @@ body .alert-entry > .alert-change.change-neutral{
   <input id="minVolume" type="number" min="0" step="100000" value="2000000" style="width:140px;background:#0e1729;color:var(--text);border:1px solid var(--line);border-radius:7px">
   <label class="status" for="reversalUniverse">Reversal alert universe</label>
   <select id="reversalUniverse" onchange="refreshReversalUniverseSelection()" style="width:auto;min-width:145px;background:#0e1729;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:8px"><option value="full" selected>Full eligible market</option><option value="main">Main scanner universe</option></select>
+  <label class="status" for="recoveryRsiThreshold">GREEN reversal RSI below</label>
+  <input id="recoveryRsiThreshold" type="number" min="0" max="100" step="0.1" value="40" title="GREEN recovery watch arms below this RSI" style="width:75px;background:#0e1729;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:8px">
+  <label class="status" for="redRsiThreshold">RED reversal RSI above</label>
+  <input id="redRsiThreshold" type="number" min="0" max="100" step="0.1" value="75" title="RED overbought watch arms above this RSI" style="width:75px;background:#0e1729;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:8px">
   <label class="status" for="refreshInterval">Scan refresh</label>
   <select id="refreshInterval" style="width:auto;min-width:110px;background:#0e1729;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:8px"><option value="10000">10 seconds</option><option value="30000">30 seconds</option><option value="60000" selected>60 seconds</option><option value="0">Continuous</option></select>
   <label class="status" for="workerCount">Concurrent workers (1–20)</label>
@@ -466,6 +470,11 @@ function readRsiMonitorMinimum(tf){
  const min=Number(raw);
  return {min,valid:raw!==''&&Number.isFinite(min)&&min>=0&&min<=100};
 }
+function readRsiReversalThreshold(id,fallback){
+ const el=$(id),raw=el?el.value.trim():'';
+ const value=Number(raw);
+ return raw!==''&&Number.isFinite(value)&&value>=0&&value<=100?value:fallback;
+}
 let rsiMonitorRenderTimer=null;
 function scheduleRsiMonitorRender(){
  if(rsiMonitorRenderTimer!==null)return;
@@ -561,7 +570,7 @@ function processRsiMonitorRedMacdFlip(symbol,tf,candles,rsi,silent=false){
 }
 function updateRsiMonitorAlert(symbol,tf,rsi,candles,closedCandle=false,silent=false){
  if(!RSI_MONITOR_TFS.includes(tf)||!Number.isFinite(rsi))return;
- const key=symbol+'|'+tf,threshold=readRsiMonitorMinimum(tf);
+ const key=symbol+'|'+tf,threshold=readRsiMonitorMinimum(tf);\n const recoveryThreshold=readRsiReversalThreshold('recoveryRsiThreshold',40);\n const redThreshold=readRsiReversalThreshold('redRsiThreshold',75);
  const above=threshold.valid&&rsi>threshold.min,wasAbove=rsiMonitorAboveThreshold.get(key)===true;
  rsiMonitorAboveThreshold.set(key,above);
  rsiMonitorStates.set(key,{symbol,tf,rsi,time:Date.now()});
@@ -581,18 +590,18 @@ function updateRsiMonitorAlert(symbol,tf,rsi,candles,closedCandle=false,silent=f
  if(reversalUniverseSymbols.has(symbol)){
  let recovery=rsiMonitorRecoveryCandidates.get(key);
  if(recovery&&Date.now()>=(recovery.expiresAt||recovery.qualifiedAt+24*60*60*1000)){rsiMonitorRecoveryCandidates.delete(key);recovery=null;}
- if(recovery&&recovery.alerted&&rsi>=40){rsiMonitorRecoveryCandidates.delete(key);recovery=null;}
- if(!recovery&&rsi<40){
+ if(recovery&&recovery.alerted&&rsi>=recoveryThreshold){rsiMonitorRecoveryCandidates.delete(key);recovery=null;}
+ if(!recovery&&rsi<recoveryThreshold){
   const lastClosed=candles&&candles.length?(closedCandle?candles[candles.length-1]:candles[candles.length-2]):null;
   const qualifiedAt=Date.now();
   recovery={symbol,tf,lastClose:lastClosed?lastClosed.closeTime:0,alerted:false,qualifiedAt,expiresAt:qualifiedAt+24*60*60*1000};
   rsiMonitorRecoveryCandidates.set(key,recovery);
  }
- // RED setup: arm above 75, keep watching through an RSI pullback, and re-arm only after a completed alert resets below/equal 75.
+ // RED setup: arm above the editable RED RSI threshold, keep watching through an RSI pullback, and re-arm only after a completed alert resets below/equal 75.
  let red=rsiMonitorRedCandidates.get(key);
  if(red&&Date.now()>=(red.expiresAt||red.qualifiedAt+24*60*60*1000)){rsiMonitorRedCandidates.delete(key);red=null;}
- if(red&&red.alerted&&rsi<=75){rsiMonitorRedCandidates.delete(key);red=null;}
- if(!red&&rsi>75){
+ if(red&&red.alerted&&rsi<=redThreshold){rsiMonitorRedCandidates.delete(key);red=null;}
+ if(!red&&rsi>redThreshold){
   const lastClosed=candles&&candles.length?(closedCandle?candles[candles.length-1]:candles[candles.length-2]):null;
   const qualifiedAt=Date.now();
   red={symbol,tf,lastClose:lastClosed?lastClosed.closeTime:0,alerted:false,qualifiedAt,expiresAt:qualifiedAt+24*60*60*1000};
