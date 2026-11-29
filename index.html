@@ -439,6 +439,7 @@ let coreWsSymbolsKey='',coreWsStopped=true,coreWsOpen=0;
 const coreWsRetry=new Map();
 let monitoredUniverse=[],eligibleUniverseCount=0,exchangeUniverseCount=0,universeRenderTimer=null;
 let reversalUniverseSymbols=new Set();
+let reversalUniverseEligibleSymbols=new Set();
 const reversalUniverseEligibility=new Map();
 const REVERSAL_UNIVERSE_VALIDITY_MS=24*60*60*1000;
 function refreshReversalUniverseSelection(){
@@ -446,15 +447,16 @@ function refreshReversalUniverseSelection(){
  const useMain=$('reversalUniverse')&&$('reversalUniverse').value==='main';
  const symbols=useMain?monitoredUniverse.map(x=>x.symbol):monitorMarketSymbols;
  // Current members receive a rolling 24-hour eligibility window; departed members expire naturally.
+ reversalUniverseSymbols=new Set(symbols);
  for(const symbol of symbols)reversalUniverseEligibility.set(symbol,{enteredAt:now,expiresAt:now+REVERSAL_UNIVERSE_VALIDITY_MS});
  for(const [symbol,eligibility] of reversalUniverseEligibility){if(now>=eligibility.expiresAt)reversalUniverseEligibility.delete(symbol);}
- reversalUniverseSymbols=new Set(reversalUniverseEligibility.keys());
+ reversalUniverseEligibleSymbols=new Set(reversalUniverseEligibility.keys());
  renderReversalUniverseDiagnostic();
 }
 function isReversalUniverseEligible(symbol){
  const eligibility=reversalUniverseEligibility.get(symbol);
  if(!eligibility)return false;
- if(Date.now()>=eligibility.expiresAt){reversalUniverseEligibility.delete(symbol);reversalUniverseSymbols.delete(symbol);renderReversalUniverseDiagnostic();return false;}
+ if(Date.now()>=eligibility.expiresAt){reversalUniverseEligibility.delete(symbol);reversalUniverseEligibleSymbols.delete(symbol);renderReversalUniverseDiagnostic();return false;}
  return true;
 }
 function renderReversalUniverseDiagnostic(){
@@ -463,7 +465,7 @@ function renderReversalUniverseDiagnostic(){
  const selector=$('reversalUniverse');
  const useMain=selector&&selector.value==='main';
  const source=useMain?'Main scanner universe':'Full eligible market';
- const symbols=[...reversalUniverseSymbols].sort();
+ const symbols=[...reversalUniverseEligibleSymbols].sort();
  const status=(!selector)?'Selector not found':(useMain?'Main scanner universe':'Full eligible market');
  const lines=[
   'Selected source: '+status,
@@ -646,7 +648,7 @@ function updateRsiMonitorAlert(symbol,tf,rsi,candles,closedCandle=false,silent=f
  }
  }
  if(candles&&closedCandle){
-  if(isReversalUniverseEligible(symbol))processRsiMonitorMacdContraction(symbol,tf,candles,rsi,silent);
+  if(reversalUniverseSymbols.has(symbol))processRsiMonitorMacdContraction(symbol,tf,candles,rsi,silent);
   // Once armed, reversal watches continue to confirmation even if the symbol leaves the selected universe.
   processRsiMonitorRecoveryMacdFlip(symbol,tf,candles,rsi,silent);
   processRsiMonitorRedMacdFlip(symbol,tf,candles,rsi,silent);
