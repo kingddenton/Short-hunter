@@ -434,9 +434,8 @@ let reversalUniverseSymbols=new Set();
 function refreshReversalUniverseSelection(){
  const useMain=$('reversalUniverse')&&$('reversalUniverse').value==='main';
  const symbols=useMain?monitoredUniverse.map(x=>x.symbol):monitorMarketSymbols;
+ // Universe changes affect new qualification only. Existing 24-hour reversal watches are retained.
  reversalUniverseSymbols=new Set(symbols);
- for(const key of rsiMonitorRecoveryCandidates.keys())if(!reversalUniverseSymbols.has(key.split('|')[0]))rsiMonitorRecoveryCandidates.delete(key);
- for(const key of rsiMonitorRedCandidates.keys())if(!reversalUniverseSymbols.has(key.split('|')[0]))rsiMonitorRedCandidates.delete(key);
 }
 function closeCoreSockets(){for(const ws of coreWs.values()){ws.onclose=null;ws.onerror=null;try{ws.close()}catch(e){}}coreWs.clear();coreWsOpen=0;}
 function stopCoreMarketStream(){coreWsStopped=true;closeCoreSockets();coreWsRetry.clear();}
@@ -522,7 +521,9 @@ function processRsiMonitorMacdContraction(symbol,tf,candles,rsi,silent=false){
 }
 function processRsiMonitorRecoveryMacdFlip(symbol,tf,candles,rsi,silent=false){
  const key=symbol+'|'+tf,candidate=rsiMonitorRecoveryCandidates.get(key);
- if(!candidate||candidate.alerted||!candles||candles.length<36)return;
+ if(!candidate)return;
+ if(Date.now()>=(candidate.expiresAt||candidate.qualifiedAt+24*60*60*1000)){rsiMonitorRecoveryCandidates.delete(key);return;}
+ if(candidate.alerted||!candles||candles.length<36)return;
  const hist=macdHistogramSeries(candles.map(c=>c.c));
  for(let i=1;i<candles.length;i++){
   const closeTime=candles[i].closeTime;
@@ -540,7 +541,9 @@ function processRsiMonitorRecoveryMacdFlip(symbol,tf,candles,rsi,silent=false){
 }
 function processRsiMonitorRedMacdFlip(symbol,tf,candles,rsi,silent=false){
  const key=symbol+'|'+tf,candidate=rsiMonitorRedCandidates.get(key);
- if(!candidate||candidate.alerted||!candles||candles.length<36)return;
+ if(!candidate)return;
+ if(Date.now()>=(candidate.expiresAt||candidate.qualifiedAt+24*60*60*1000)){rsiMonitorRedCandidates.delete(key);return;}
+ if(candidate.alerted||!candles||candles.length<36)return;
  const hist=macdHistogramSeries(candles.map(c=>c.c));
  for(let i=1;i<candles.length;i++){
   const closeTime=candles[i].closeTime;
@@ -577,27 +580,30 @@ function updateRsiMonitorAlert(symbol,tf,rsi,candles,closedCandle=false,silent=f
  if(candidate&&candidate.contracted)upsertRsiMonitorAlert(symbol,tf,rsi,'macd',true);
  if(reversalUniverseSymbols.has(symbol)){
  let recovery=rsiMonitorRecoveryCandidates.get(key);
+ if(recovery&&Date.now()>=(recovery.expiresAt||recovery.qualifiedAt+24*60*60*1000)){rsiMonitorRecoveryCandidates.delete(key);recovery=null;}
  if(recovery&&recovery.alerted&&rsi>=40){rsiMonitorRecoveryCandidates.delete(key);recovery=null;}
  if(!recovery&&rsi<40){
   const lastClosed=candles&&candles.length?(closedCandle?candles[candles.length-1]:candles[candles.length-2]):null;
-  recovery={symbol,tf,lastClose:lastClosed?lastClosed.closeTime:0,alerted:false};
+  const qualifiedAt=Date.now();
+  recovery={symbol,tf,lastClose:lastClosed?lastClosed.closeTime:0,alerted:false,qualifiedAt,expiresAt:qualifiedAt+24*60*60*1000};
   rsiMonitorRecoveryCandidates.set(key,recovery);
  }
  // RED setup: arm above 75, keep watching through an RSI pullback, and re-arm only after a completed alert resets below/equal 75.
  let red=rsiMonitorRedCandidates.get(key);
+ if(red&&Date.now()>=(red.expiresAt||red.qualifiedAt+24*60*60*1000)){rsiMonitorRedCandidates.delete(key);red=null;}
  if(red&&red.alerted&&rsi<=75){rsiMonitorRedCandidates.delete(key);red=null;}
  if(!red&&rsi>75){
   const lastClosed=candles&&candles.length?(closedCandle?candles[candles.length-1]:candles[candles.length-2]):null;
-  red={symbol,tf,lastClose:lastClosed?lastClosed.closeTime:0,alerted:false};
+  const qualifiedAt=Date.now();
+  red={symbol,tf,lastClose:lastClosed?lastClosed.closeTime:0,alerted:false,qualifiedAt,expiresAt:qualifiedAt+24*60*60*1000};
   rsiMonitorRedCandidates.set(key,red);
  }
- if(candles&&closedCandle){
-  processRsiMonitorMacdContraction(symbol,tf,candles,rsi,silent);
-  if(reversalUniverseSymbols.has(symbol)){
-   processRsiMonitorRecoveryMacdFlip(symbol,tf,candles,rsi,silent);
-   processRsiMonitorRedMacdFlip(symbol,tf,candles,rsi,silent);
-  }
  }
+ if(candles&&closedCandle){
+  if(reversalUniverseSymbols.has(symbol))processRsiMonitorMacdContraction(symbol,tf,candles,rsi,silent);
+  // Once armed, reversal watches continue to confirmation even if the symbol leaves the selected universe.
+  processRsiMonitorRecoveryMacdFlip(symbol,tf,candles,rsi,silent);
+  processRsiMonitorRedMacdFlip(symbol,tf,candles,rsi,silent);
  }
  scheduleRsiMonitorRender();
 }
