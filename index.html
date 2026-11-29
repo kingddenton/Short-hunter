@@ -489,7 +489,7 @@ function processRsiMonitorMacdContraction(symbol,tf,candles,rsi,silent=false){
   if(candidate.contractionCount>=RSI_MONITOR_CONTRACTION_BARS){
    const currentRsi=Number.isFinite(rsi)?rsi:rsiMonitorStates.get(key)?.rsi;
    if(Number.isFinite(currentRsi))addRsiMonitorContractedAlert(symbol,tf,currentRsi,silent);
-   rsiMonitorMacdCandidates.delete(key);
+   candidate.contracted=true;
    break;
   }
  }
@@ -502,7 +502,9 @@ function updateRsiMonitorAlert(symbol,tf,rsi,candles,closedCandle=false,silent=f
  rsiMonitorStates.set(key,{symbol,tf,rsi,time:Date.now()});
  const entries=rsiMonitorAlerts.get(tf);
  if(entries.has(symbol))entries.set(symbol,{symbol,rsi});
- if(above&&!wasAbove&&!entries.has(symbol)&&!rsiMonitorMacdCandidates.has(key)){
+ const existingCandidate=rsiMonitorMacdCandidates.get(key);
+ if(existingCandidate&&existingCandidate.contracted)addRsiMonitorContractedAlert(symbol,tf,rsi,silent);
+ if(above&&!wasAbove&&!entries.has(symbol)&&!existingCandidate){
   const lastClosed=candles&&candles.length?(closedCandle?candles[candles.length-1]:candles[candles.length-2]):null;
   rsiMonitorMacdCandidates.set(key,{symbol,tf,lastClose:lastClosed?lastClosed.closeTime:0,contractionCount:0});
  }
@@ -574,7 +576,6 @@ function cacheKlineEvent(k,fullMarketOnly=false){
   const monitorCandles=rows.map(x=>({openTime:Number(x[0]),closeTime:Number(x[6]),h:Number(x[2]),l:Number(x[3]),c:Number(x[4])}));
   if(monitorCandles.length>=16){
    if((k.i==='3m'||k.i==='5m')&&k.x===true)updateMacdFlipMonitor(k.s,k.i,monitorCandles);
-   const rsiCandles=k.x===true?monitorCandles:monitorCandles.slice(0,-1);
    const series=calculateRsiSeries(monitorCandles,14),value=series[series.length-1];
    if(Number.isFinite(value))updateRsiMonitorAlert(k.s,k.i,value,monitorCandles,k.x===true,false);
   }
