@@ -530,19 +530,23 @@ function upsertRsiMonitorAlert(symbol,tf,rsi,type='rsi',silent=false){
  const existing=entries.get(symbol);
  if(existing){
   const nextType=type==='macd'?'macd':(type==='recovery'?'recovery':(type==='red'?'red':(existing.type==='macd'||existing.type==='recovery'||existing.type==='red'?existing.type:'rsi')));
-  entries.set(symbol,{symbol,rsi,type:nextType});
-  // Sound once when an existing entry is promoted to a new signal type.
+  entries.set(symbol,{symbol,rsi,type:nextType,alertedAt:type==='recovery'?Date.now():(existing.alertedAt||Date.now())});
   if((type==='macd'||type==='recovery'||type==='red')&&existing.type!==type&&!silent)triggerMonitorSound(tf);
   scheduleRsiMonitorRender();
   return true;
  }
- if(entries.size<5)entries.set(symbol,{symbol,rsi,type});
+ // Keep all confirmed GREEN recovery signals; the panel itself remains capped at five visible rows.
+ if(type==='recovery')entries.set(symbol,{symbol,rsi,type,alertedAt:Date.now()});
  else{
-  let weakest=null;
-  for(const entry of entries.values())if(!weakest||entry.rsi<weakest.rsi)weakest=entry;
-  if(!weakest||rsi<=weakest.rsi)return false;
-  entries.delete(weakest.symbol);
-  entries.set(symbol,{symbol,rsi,type});
+  const ordinary=[...entries.values()].filter(entry=>entry.type!=='recovery');
+  if(ordinary.length<5)entries.set(symbol,{symbol,rsi,type,alertedAt:Date.now()});
+  else{
+   let weakest=null;
+   for(const entry of ordinary)if(!weakest||entry.rsi<weakest.rsi)weakest=entry;
+   if(!weakest||rsi<=weakest.rsi)return false;
+   entries.delete(weakest.symbol);
+   entries.set(symbol,{symbol,rsi,type,alertedAt:Date.now()});
+  }
  }
  if(!silent){
   if(type==='macd'||type==='recovery'||type==='red')triggerMonitorSound(tf);
@@ -576,7 +580,13 @@ function processRsiMonitorRecoveryMacdFlip(symbol,tf,candles,rsi,silent=false){
  const key=symbol+'|'+tf,candidate=rsiMonitorRecoveryCandidates.get(key);
  if(!candidate)return;
  if(Date.now()>=(candidate.expiresAt||candidate.qualifiedAt+24*60*60*1000)){rsiMonitorRecoveryCandidates.delete(key);return;}
- if(candidate.alerted||!candles||candles.length<36)return;
+ if(candidate.alerted)return;
+ if(candidate.pendingAlert){
+  const pendingRsi=Number.isFinite(rsi)?rsi:rsiMonitorStates.get(key)?.rsi;
+  if(Number.isFinite(pendingRsi)&&upsertRsiMonitorAlert(symbol,tf,pendingRsi,'recovery',silent)){candidate.alerted=true;candidate.pendingAlert=false;}
+  return;
+ }
+ if(!candles||candles.length<36)return;
  const hist=macdHistogramSeries(candles.map(c=>c.c));
  for(let i=1;i<candles.length;i++){
   const closeTime=candles[i].closeTime;
@@ -585,9 +595,9 @@ function processRsiMonitorRecoveryMacdFlip(symbol,tf,candles,rsi,silent=false){
   const flipped=Number.isFinite(previous)&&Number.isFinite(current)&&previous<0&&current>0;
   candidate.lastClose=closeTime;
   if(flipped){
+   candidate.pendingAlert=true;
    const currentRsi=Number.isFinite(rsi)?rsi:rsiMonitorStates.get(key)?.rsi;
-   if(Number.isFinite(currentRsi))upsertRsiMonitorAlert(symbol,tf,currentRsi,'recovery',silent);
-   candidate.alerted=true;
+   if(Number.isFinite(currentRsi)&&upsertRsiMonitorAlert(symbol,tf,currentRsi,'recovery',silent)){candidate.alerted=true;candidate.pendingAlert=false;}
    break;
   }
  }
@@ -666,7 +676,7 @@ function drawRSIMonitor(){
  for(const tf of RSI_MONITOR_TFS){
   const target=$('rsiMonitorList_'+tf),entries=rsiMonitorAlerts.get(tf);
   if(!target||!entries)continue;
-  const visible=[...entries.values()].sort((a,b)=>b.rsi-a.rsi).slice(0,5);
+  const visible=[...entries.values()].sort((a,b)=>(a.type==='recovery'&&b.type!=='recovery'?-1:(b.type==='recovery'&&a.type!=='recovery'?1:(a.type==='recovery'&&b.type==='recovery'?(b.alertedAt||0)-(a.alertedAt||0):b.rsi-a.rsi)))).slice(0,5);
   target.innerHTML=visible.length?visible.map(x=>{const alertClass=x.type==='macd'?' rsi-macd-contracted':(x.type==='recovery'?' rsi-recovery-alert':(x.type==='red'?' rsi-red-alert':''));return '<div class="rsi-monitor-row"><span class="symbol'+alertClass+'">'+x.symbol+'</span><span class="monitor-value'+alertClass+'">'+x.rsi.toFixed(1)+'</span></div>';}).join(''):'<div class="empty">No qualifying coins</div>';
  }
 }
