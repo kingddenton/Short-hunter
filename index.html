@@ -369,6 +369,10 @@ body .alert-entry > .alert-change.change-neutral{
   <button type="button" id="monitorSoundTest">Test sound</button>
   <span class="status" id="fullMarketMonitorStatus">Full-market monitor will connect when scanning starts.</span>
  </div>
+ <details class="verify" id="reversalUniverseDiagnostic" style="margin-top:10px">
+  <summary style="cursor:pointer;font-size:13px;font-weight:750">REVERSAL UNIVERSE DIAGNOSTIC — SHOW INCLUDED COINS</summary>
+  <div id="reversalUniverseDiagnosticContent" class="status" style="margin-top:9px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto">Waiting for universe calculation.</div>
+ </details>
 </section>
 <details class="panel verify"><summary style="cursor:pointer;font-size:15px;font-weight:750;list-style:none">REVERSAL DETECTION CHECK</summary><div id="verification" class="status" style="margin-top:9px">Run a scan to see candle-check results.</div></details>
 <div id="alertFilterBar"></div>
@@ -440,6 +444,26 @@ function refreshReversalUniverseSelection(){
  const symbols=useMain?monitoredUniverse.map(x=>x.symbol):monitorMarketSymbols;
  // Universe changes affect new qualification only. Existing 24-hour reversal watches are retained.
  reversalUniverseSymbols=new Set(symbols);
+ renderReversalUniverseDiagnostic();
+}
+function renderReversalUniverseDiagnostic(){
+ const target=$('reversalUniverseDiagnosticContent');
+ if(!target)return;
+ const selector=$('reversalUniverse');
+ const useMain=selector&&selector.value==='main';
+ const source=useMain?'Main scanner universe':'Full eligible market';
+ const symbols=[...reversalUniverseSymbols].sort();
+ const status=(!selector)?'Selector not found':(useMain?'Main scanner universe':'Full eligible market');
+ const lines=[
+  'Selected source: '+status,
+  'Symbols included: '+symbols.length,
+  'Main scanner universe size: '+monitoredUniverse.length,
+  'Full eligible market size: '+monitorMarketSymbols.length,
+  'Minimum 24H quote volume: '+(Number($('minVolume')?.value)||0).toLocaleString()+' USDT',
+  '',
+  symbols.length?symbols.join(', '):'No symbols loaded yet. Start scanning or wait for the next universe refresh.'
+ ];
+ target.textContent=lines.join('\\n');
 }
 function closeCoreSockets(){for(const ws of coreWs.values()){ws.onclose=null;ws.onerror=null;try{ws.close()}catch(e){}}coreWs.clear();coreWsOpen=0;}
 function stopCoreMarketStream(){coreWsStopped=true;closeCoreSockets();coreWsRetry.clear();}
