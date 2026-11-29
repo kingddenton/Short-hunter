@@ -475,7 +475,7 @@ function addRsiMonitorContractedAlert(symbol,tf,rsi,silent=false){
 }
 function processRsiMonitorMacdContraction(symbol,tf,candles,rsi,silent=false){
  const key=symbol+'|'+tf,candidate=rsiMonitorMacdCandidates.get(key);
- if(!candidate||!candles||candles.length<36)return;
+ if(!candidate||candidate.contracted||!candles||candles.length<36)return;
  const hist=macdHistogramSeries(candles.map(c=>c.c));
  const latest=candles.length-1;
  for(let i=1;i<=latest;i++){
