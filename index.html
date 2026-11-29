@@ -418,7 +418,7 @@ let scanStats=Object.fromEntries(TFS.map(tf=>[tf,{checked:0,errors:0,baselines:0
 let recentErrors=[];
 let marketChanges=new Map();
 const candleCache=new Map();
-function intervalMs(tf){return ({'1m':60000,'3m':180000,'5m':300000,'15m':900000,'1h':3600000})[tf]||60000;}
+function intervalMs(tf){return ({'1m':60000,'3m':180000,'5m':300000,'15m':900000,'30m':1800000,'1h':3600000,'2h':7200000,'4h':14400000})[tf]||60000;}
 const candleWsFresh=new Map();
 const coreWs=new Map();
 let coreWsSymbolsKey='',coreWsStopped=true,coreWsOpen=0;
@@ -453,6 +453,11 @@ function readRsiMonitorMinimum(tf){
  const min=Number(raw);
  return {min,valid:raw!==''&&Number.isFinite(min)&&min>=0&&min<=100};
 }
+let rsiMonitorRenderTimer=null;
+function scheduleRsiMonitorRender(){
+ if(rsiMonitorRenderTimer!==null)return;
+ rsiMonitorRenderTimer=setTimeout(()=>{rsiMonitorRenderTimer=null;drawRSIMonitor();},100);
+}
 function updateRsiMonitorAlert(symbol,tf,rsi,silent=false){
  if(!RSI_MONITOR_TFS.includes(tf)||!Number.isFinite(rsi))return;
  const key=symbol+'|'+tf,threshold=readRsiMonitorMinimum(tf);
@@ -471,7 +476,7 @@ function updateRsiMonitorAlert(symbol,tf,rsi,silent=false){
   }
   if(!silent&&(tf==='3m'||tf==='5m'))triggerMonitorSound(tf);
  }
- drawRSIMonitor();
+ scheduleRsiMonitorRender();
 }
 function drawRSIMonitor(){
  for(const tf of RSI_MONITOR_TFS){
@@ -499,6 +504,8 @@ function updateFullMarketMonitorStream(allSymbols,coreSymbols){
 }
 async function seedFullMarketMonitorPair(symbol,tf,generation){
  const key=symbol+'|'+tf;
+ await new Promise(resolve=>setTimeout(resolve,200));
+ if(!running||generation!==monitorSeedGeneration)return;
  if(monitorSeeded.has(key)||monitorSeedInFlight.has(key))return;
  monitorSeedInFlight.add(key);
  try{
@@ -1410,7 +1417,10 @@ function loadSettings(){
   status('Saved settings could not be restored · '+error.message);
  }
 }
-for(const tf of RSI_MONITOR_TFS)$('rsiMonitorMin_'+tf).onchange=()=>{saveSettings();};
+for(const tf of RSI_MONITOR_TFS)$('rsiMonitorMin_'+tf).onchange=()=>{
+ saveSettings();
+ for(const [key,state] of rsiMonitorStates)if(state.tf===tf)rsiMonitorAboveThreshold.set(key,false);
+};
 $('macdFlipCandleLimit').onchange=()=>{saveSettings();renderRsiMacdDashboardAlerts();};
 $('monitorSoundEnabled').onchange=saveSettings;
 $('monitorSoundVolume').oninput=()=>{$('monitorSoundVolumeLabel').textContent=$('monitorSoundVolume').value+'%';saveSettings();};
