@@ -463,7 +463,7 @@ function renderReversalUniverseDiagnostic(){
   '',
   symbols.length?symbols.join(', '):'No symbols loaded yet. Start scanning or wait for the next universe refresh.'
  ];
- target.textContent=lines.join('\\n');
+ target.textContent=lines.join(String.fromCharCode(10));
 }
 function closeCoreSockets(){for(const ws of coreWs.values()){ws.onclose=null;ws.onerror=null;try{ws.close()}catch(e){}}coreWs.clear();coreWsOpen=0;}
 function stopCoreMarketStream(){coreWsStopped=true;closeCoreSockets();coreWsRetry.clear();}
