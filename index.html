@@ -127,6 +127,8 @@ body .alert-entry > .alert-change.change-neutral{
   <input id="bottomCount" type="number" min="0" step="1" value="10" style="width:75px;background:#0e1729;color:var(--text);border:1px solid var(--line);border-radius:7px"></span>
   <label class="status" for="minVolume">Min 24H quote volume (USDT)</label>
   <input id="minVolume" type="number" min="0" step="100000" value="2000000" style="width:140px;background:#0e1729;color:var(--text);border:1px solid var(--line);border-radius:7px">
+  <label class="status" for="reversalUniverse">Reversal alert universe</label>
+  <select id="reversalUniverse" onchange="refreshReversalUniverseSelection()" style="width:auto;min-width:145px;background:#0e1729;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:8px"><option value="full" selected>Full eligible market</option><option value="main">Main scanner universe</option></select>
   <label class="status" for="refreshInterval">Scan refresh</label>
   <select id="refreshInterval" style="width:auto;min-width:110px;background:#0e1729;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:8px"><option value="10000">10 seconds</option><option value="30000">30 seconds</option><option value="60000" selected>60 seconds</option><option value="0">Continuous</option></select>
   <label class="status" for="workerCount">Concurrent workers (1–20)</label>
@@ -428,6 +430,14 @@ const coreWs=new Map();
 let coreWsSymbolsKey='',coreWsStopped=true,coreWsOpen=0;
 const coreWsRetry=new Map();
 let monitoredUniverse=[],eligibleUniverseCount=0,exchangeUniverseCount=0,universeRenderTimer=null;
+let reversalUniverseSymbols=new Set();
+function refreshReversalUniverseSelection(){
+ const useMain=$('reversalUniverse')&&$('reversalUniverse').value==='main';
+ const symbols=useMain?monitoredUniverse.map(x=>x.symbol):monitorMarketSymbols;
+ reversalUniverseSymbols=new Set(symbols);
+ for(const key of rsiMonitorRecoveryCandidates.keys())if(!reversalUniverseSymbols.has(key.split('|')[0]))rsiMonitorRecoveryCandidates.delete(key);
+ for(const key of rsiMonitorRedCandidates.keys())if(!reversalUniverseSymbols.has(key.split('|')[0]))rsiMonitorRedCandidates.delete(key);
+}
 function closeCoreSockets(){for(const ws of coreWs.values()){ws.onclose=null;ws.onerror=null;try{ws.close()}catch(e){}}coreWs.clear();coreWsOpen=0;}
 function stopCoreMarketStream(){coreWsStopped=true;closeCoreSockets();coreWsRetry.clear();}
 function closeFullMarketMonitorSockets(){for(const ws of monitorWs.values()){ws.onclose=null;ws.onerror=null;try{ws.close()}catch(e){}}monitorWs.clear();monitorWsOpen=0;}
@@ -565,6 +575,7 @@ function updateRsiMonitorAlert(symbol,tf,rsi,candles,closedCandle=false,silent=f
   rsiMonitorMacdCandidates.set(key,candidate);
  }
  if(candidate&&candidate.contracted)upsertRsiMonitorAlert(symbol,tf,rsi,'macd',true);
+ if(reversalUniverseSymbols.has(symbol)){
  let recovery=rsiMonitorRecoveryCandidates.get(key);
  if(recovery&&recovery.alerted&&rsi>=40){rsiMonitorRecoveryCandidates.delete(key);recovery=null;}
  if(!recovery&&rsi<40){
@@ -582,8 +593,11 @@ function updateRsiMonitorAlert(symbol,tf,rsi,candles,closedCandle=false,silent=f
  }
  if(candles&&closedCandle){
   processRsiMonitorMacdContraction(symbol,tf,candles,rsi,silent);
-  processRsiMonitorRecoveryMacdFlip(symbol,tf,candles,rsi,silent);
-  processRsiMonitorRedMacdFlip(symbol,tf,candles,rsi,silent);
+  if(reversalUniverseSymbols.has(symbol)){
+   processRsiMonitorRecoveryMacdFlip(symbol,tf,candles,rsi,silent);
+   processRsiMonitorRedMacdFlip(symbol,tf,candles,rsi,silent);
+  }
+ }
  }
  scheduleRsiMonitorRender();
 }
@@ -1028,7 +1042,7 @@ async function getUniverse(){
  losers.forEach(x=>{if(!selected.has(x.symbol))selected.set(x.symbol,x)});
  const universe=[...selected.values()].sort((a,b)=>Math.abs(b.change)-Math.abs(a.change)).slice(0,100).sort((a,b)=>a.change-b.change);
  marketChanges=new Map(allEligible.map(x=>[x.symbol,x.change]));
- eligibleUniverseCount=eligible.length;monitoredUniverse=universe.map(x=>({...x}));scheduleMonitoredRender();
+ eligibleUniverseCount=eligible.length;monitoredUniverse=universe.map(x=>({...x}));refreshReversalUniverseSelection();scheduleMonitoredRender();
  $('universeStatus').textContent='Eligible USDT perpetuals: '+eligible.length+' · Selected: '+universe.length+' · '+(mode==='percent'?'24H gainers ≥ +'+size+'% and losers ≤ −'+size+'%':'Top '+gainers.length+' gainers and bottom '+losers.length+' losers')+' · Minimum volume: '+minVolume.toLocaleString()+' USDT.';
  return universe.map(x=>x.symbol);
 }
