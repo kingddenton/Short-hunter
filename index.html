@@ -520,7 +520,7 @@ function updateRsiMonitorAlert(symbol,tf,rsi,candles,closedCandle=false,silent=f
   candidate={symbol,tf,lastClose:lastClosed?lastClosed.closeTime:0,contractionCount:0,contracted:false};
   rsiMonitorMacdCandidates.set(key,candidate);
  }
- if(candidate&&candidate.contracted&&existing&&existing.type!=='macd')upsertRsiMonitorAlert(symbol,tf,rsi,'macd',true);
+ if(candidate&&candidate.contracted)upsertRsiMonitorAlert(symbol,tf,rsi,'macd',true);
  if(candles&&closedCandle)processRsiMonitorMacdContraction(symbol,tf,candles,rsi,silent);
  scheduleRsiMonitorRender();
 }
