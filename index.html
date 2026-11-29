@@ -360,6 +360,8 @@ body .alert-entry > .alert-change.change-neutral{
   <div class="rsi-monitor-card"><div class="rsi-monitor-head"><strong>1M</strong><label>Min RSI <input id="rsiMonitorMin_1m" type="number" min="0" max="100" step="0.1" value="0"></label></div><div class="rsi-monitor-list" id="rsiMonitorList_1m"><div class="empty">Waiting for qualifying coins</div></div></div><div class="rsi-monitor-card"><div class="rsi-monitor-head"><strong>3M</strong><label>Min RSI <input id="rsiMonitorMin_3m" type="number" min="0" max="100" step="0.1" value="0"></label></div><div class="rsi-monitor-list" id="rsiMonitorList_3m"><div class="empty">Waiting for qualifying coins</div></div></div><div class="rsi-monitor-card"><div class="rsi-monitor-head"><strong>5M</strong><label>Min RSI <input id="rsiMonitorMin_5m" type="number" min="0" max="100" step="0.1" value="0"></label></div><div class="rsi-monitor-list" id="rsiMonitorList_5m"><div class="empty">Waiting for qualifying coins</div></div></div><div class="rsi-monitor-card"><div class="rsi-monitor-head"><strong>15M</strong><label>Min RSI <input id="rsiMonitorMin_15m" type="number" min="0" max="100" step="0.1" value="0"></label></div><div class="rsi-monitor-list" id="rsiMonitorList_15m"><div class="empty">Waiting for qualifying coins</div></div></div><div class="rsi-monitor-card"><div class="rsi-monitor-head"><strong>30M</strong><label>Min RSI <input id="rsiMonitorMin_30m" type="number" min="0" max="100" step="0.1" value="0"></label></div><div class="rsi-monitor-list" id="rsiMonitorList_30m"><div class="empty">Waiting for qualifying coins</div></div></div><div class="rsi-monitor-card"><div class="rsi-monitor-head"><strong>1H</strong><label>Min RSI <input id="rsiMonitorMin_1h" type="number" min="0" max="100" step="0.1" value="0"></label></div><div class="rsi-monitor-list" id="rsiMonitorList_1h"><div class="empty">Waiting for qualifying coins</div></div></div><div class="rsi-monitor-card"><div class="rsi-monitor-head"><strong>2H</strong><label>Min RSI <input id="rsiMonitorMin_2h" type="number" min="0" max="100" step="0.1" value="0"></label></div><div class="rsi-monitor-list" id="rsiMonitorList_2h"><div class="empty">Waiting for qualifying coins</div></div></div><div class="rsi-monitor-card"><div class="rsi-monitor-head"><strong>4H</strong><label>Min RSI <input id="rsiMonitorMin_4h" type="number" min="0" max="100" step="0.1" value="0"></label></div><div class="rsi-monitor-list" id="rsiMonitorList_4h"><div class="empty">Waiting for qualifying coins</div></div></div>
  </div>
  <div class="monitor-controls" style="margin-top:10px">
+  <label for="normalRsi30mGate">Normal RSI gate · 30m Min RSI</label>
+  <input id="normalRsi30mGate" type="number" min="0" max="100" step="0.1" value="50" style="width:70px">
   <label for="macdFlipCandleLimit">MACD flip candles</label>
   <input id="macdFlipCandleLimit" type="number" min="1" max="20" step="1" value="7" style="width:70px">
   <label class="ema-toggle"><input type="checkbox" id="monitorSoundEnabled" checked> 3m / 5m alert sound</label>
@@ -507,6 +509,11 @@ function readRsiMonitorMinimum(tf){
  const min=Number(raw);
  return {min,valid:raw!==''&&Number.isFinite(min)&&min>=0&&min<=100};
 }
+function normalRsi30mGatePasses(symbol){
+ const el=$('normalRsi30mGate'),raw=el?el.value.trim():'';
+ const min=Number(raw),state=rsiMonitorStates.get(symbol+'|30m');
+ return raw!==''&&Number.isFinite(min)&&min>=0&&min<=100&&!!state&&Number.isFinite(state.rsi)&&state.rsi>min;
+}
 function readRsiReversalThreshold(id,fallback){
  const el=$(id),raw=el?el.value.trim():'';
  const value=Number(raw);
@@ -617,7 +624,7 @@ function updateRsiMonitorAlert(symbol,tf,rsi,candles,closedCandle=false,silent=f
  // Keep every qualified RSI entry visible and update its live RSI; MACD-qualified entries stay blue.
  if(existing)entries.set(symbol,{symbol,rsi,type:existing.type==='macd'||existing.type==='recovery'||existing.type==='red'?existing.type:'rsi'});
  // Original RSI alert is immediate on the upward threshold crossing; it does not wait for MACD.
- if(above&&!wasAbove)upsertRsiMonitorAlert(symbol,tf,rsi,'rsi',silent);
+ if(above&&!wasAbove&&(['1m','3m','5m','15m'].includes(tf)?normalRsi30mGatePasses(symbol):true))upsertRsiMonitorAlert(symbol,tf,rsi,'rsi',silent);
  let candidate=rsiMonitorMacdCandidates.get(key);
  // Start a separate MACD contraction watch on every fresh RSI threshold crossing.
  if(above&&!wasAbove){
