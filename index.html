@@ -570,7 +570,9 @@ function processRsiMonitorRedMacdFlip(symbol,tf,candles,rsi,silent=false){
 }
 function updateRsiMonitorAlert(symbol,tf,rsi,candles,closedCandle=false,silent=false){
  if(!RSI_MONITOR_TFS.includes(tf)||!Number.isFinite(rsi))return;
- const key=symbol+'|'+tf,threshold=readRsiMonitorMinimum(tf);\n const recoveryThreshold=readRsiReversalThreshold('recoveryRsiThreshold',40);\n const redThreshold=readRsiReversalThreshold('redRsiThreshold',75);
+ const key=symbol+'|'+tf,threshold=readRsiMonitorMinimum(tf);
+ const recoveryThreshold=readRsiReversalThreshold('recoveryRsiThreshold',40);
+ const redThreshold=readRsiReversalThreshold('redRsiThreshold',75);
  const above=threshold.valid&&rsi>threshold.min,wasAbove=rsiMonitorAboveThreshold.get(key)===true;
  rsiMonitorAboveThreshold.set(key,above);
  rsiMonitorStates.set(key,{symbol,tf,rsi,time:Date.now()});
@@ -597,7 +599,7 @@ function updateRsiMonitorAlert(symbol,tf,rsi,candles,closedCandle=false,silent=f
   recovery={symbol,tf,lastClose:lastClosed?lastClosed.closeTime:0,alerted:false,qualifiedAt,expiresAt:qualifiedAt+24*60*60*1000};
   rsiMonitorRecoveryCandidates.set(key,recovery);
  }
- // RED setup: arm above the editable RED RSI threshold, keep watching through an RSI pullback, and re-arm only after a completed alert resets below/equal 75.
+ // RED setup: arm above the editable RED RSI threshold, keep watching through an RSI pullback, and re-arm only after a completed alert resets below/equal to the editable RED threshold.
  let red=rsiMonitorRedCandidates.get(key);
  if(red&&Date.now()>=(red.expiresAt||red.qualifiedAt+24*60*60*1000)){rsiMonitorRedCandidates.delete(key);red=null;}
  if(red&&red.alerted&&rsi<=redThreshold){rsiMonitorRedCandidates.delete(key);red=null;}
