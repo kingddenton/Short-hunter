@@ -83,7 +83,7 @@ button.primary{background:#245cba;border-color:#3476db}button.stop{background:#5
 .rsi-fields label{display:block;font-size:11px;color:var(--muted);margin-bottom:4px}
 .rsi-fields input{width:100%;min-width:0;background:#0b1020;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:7px}
 .monitor-panel{margin:14px 0}.rsi-monitor-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}.rsi-monitor-card{background:#0e1729;border:1px solid var(--line);border-radius:9px;padding:9px;min-width:0}.rsi-monitor-head{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:7px}.rsi-monitor-head strong{font-size:13px;letter-spacing:.4px}.rsi-monitor-head label{display:flex;align-items:center;gap:5px;color:var(--muted);font-size:11px;white-space:nowrap}.rsi-monitor-head input{width:58px;min-width:0;background:#0b1020;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px}.rsi-monitor-list{min-height:112px}.rsi-monitor-row{display:flex;justify-content:space-between;gap:6px;padding:6px 0;border-top:1px solid #24314a;font-size:12px}.rsi-monitor-row:first-child{border-top:0}.rsi-monitor-row .symbol{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)}.rsi-monitor-row .monitor-value{font-weight:800;color:var(--text);font-variant-numeric:tabular-nums}.rsi-monitor-row .rsi-macd-contracted{color:#55aaff!important}.rsi-monitor-row .rsi-recovery-alert{color:#42d982!important}.rsi-monitor-row .rsi-red-alert{color:#ff5b65!important}@media(max-width:900px){.rsi-monitor-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:480px){.rsi-monitor-card{padding:7px}.rsi-monitor-head input{width:52px}}.perf-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}.perf-metric{background:#0e1729;border:1px solid var(--line);border-radius:8px;padding:9px;min-width:0}.perf-metric span{display:block;color:var(--muted);font-size:11px}.perf-metric strong{display:block;font-size:16px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.perf-table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px}.perf-table th,.perf-table td{text-align:left;padding:6px;border-top:1px solid var(--line)}.perf-table th{color:var(--muted)}@media(max-width:650px){.perf-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}.monitor-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0}.monitor-controls label{font-size:12px;color:var(--muted)}.monitor-controls select,.monitor-controls input{background:#0b1020;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:8px;min-width:88px}.monitor-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:7px;margin-top:10px}.monitor-coin{display:flex;justify-content:space-between;gap:8px;padding:9px;background:#0e1729;border:1px solid var(--line);border-radius:8px;font-size:13px}.monitor-value{font-weight:750;color:#67b7ff;font-variant-numeric:tabular-nums}
-.verify{margin:0 0 14px}.verify h2{font-size:15px;margin:0 0 9px}.verify table{width:100%;border-collapse:collapse;font-size:12px}.verify th,.verify td{text-align:left;padding:7px 8px;border-top:1px solid var(--line)}.verify th{color:var(--muted);font-weight:600}.verify td{font-variant-numeric:tabular-nums}.verify .tf{font-weight:750}.transition{color:var(--muted);font-size:11px}
+.rsi-qualification-table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}.rsi-qualification-table th,.rsi-qualification-table td{text-align:left;padding:8px;border-top:1px solid var(--line);vertical-align:top}.rsi-qualification-table th{color:var(--muted);white-space:nowrap}.rsi-qualification-rsi{font-variant-numeric:tabular-nums;white-space:nowrap}.rsi-qualification-countdown{font-weight:850;color:#83bdff;font-variant-numeric:tabular-nums;white-space:nowrap}.rsi-qualification-empty{color:var(--muted);padding:10px 0}.verify{margin:0 0 14px}.verify h2{font-size:15px;margin:0 0 9px}.verify table{width:100%;border-collapse:collapse;font-size:12px}.verify th,.verify td{text-align:left;padding:7px 8px;border-top:1px solid var(--line)}.verify th{color:var(--muted);font-weight:600}.verify td{font-variant-numeric:tabular-nums}.verify .tf{font-weight:750}.transition{color:var(--muted);font-size:11px}
 @media(max-width:1100px){.grid{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-areas:"tf15bull tf15bear tf5bull" "tf5bear monitor3 monitor3" "tf1bull tf1bear tf3bull" "tf3bear monitor5 monitor5"}}
 @media(max-width:650px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"tf15bull tf15bear" "tf5bull tf5bear" "monitor3 monitor3" "tf1bull tf1bear" "tf3bull tf3bear" "monitor5 monitor5"}header{padding:13px}main{padding:10px}}
 /* Consistent 16px typography throughout the scanner. */
@@ -338,7 +338,19 @@ body .alert-entry > .alert-change.change-neutral{
  <div style="overflow:auto"><table class="perf-table"><thead><tr><th>#</th><th>Symbol</th><th>24H change</th><th>24H quote volume</th><th>WS intervals fresh</th><th>Last WS update</th></tr></thead><tbody id="monitoredCoinRows"><tr><td colspan="6">Coins will appear when the scanner selects its universe.</td></tr></tbody></table></div>
 </details>
 </details>
-<details class="panel monitor-panel" id="qualifyingDiagnosticPanel">
+<details class="panel monitor-panel" id="rsiQualificationPanel" open>
+  <summary style="cursor:pointer;font-size:15px;font-weight:800;list-style:none">RSI 80 QUALIFICATION UNIVERSE · 24H RETENTION</summary>
+  <p class="intro" style="color:var(--muted);font-size:12px;margin:5px 0">Independent full-market universe. A coin enters when RSI(14) crosses 80 or higher on any one of the eight timeframes. One row per coin; every fresh timeframe crossing restarts its 24-hour countdown. Entries remain after RSI falls below 80.</p>
+  <div class="perf-grid">
+   <div class="perf-metric"><span>Eligible USDT perpetuals</span><strong id="rsiQualUniverseSize">0</strong></div>
+   <div class="perf-metric"><span>Qualified coins retained</span><strong id="rsiQualCoinCount">0</strong></div>
+   <div class="perf-metric"><span>Qualification events / TFs</span><strong id="rsiQualEventCount">0</strong></div>
+   <div class="perf-metric"><span>RSI threshold</span><strong>≥ 80 · RSI(14)</strong></div>
+  </div>
+  <div class="status" id="rsiQualStatus" style="margin:8px 0">Waiting for the full-market RSI feeds.</div>
+  <div style="overflow:auto"><table class="rsi-qualification-table"><thead><tr><th>Coin</th><th>Qualification RSI / TF</th><th>Latest qualification</th><th>24H countdown</th></tr></thead><tbody id="rsiQualRows"><tr><td colspan="4">No qualified coins yet.</td></tr></tbody></table></div>
+ </details>
+ <details class="panel monitor-panel" id="qualifyingDiagnosticPanel">
  <summary style="cursor:pointer;font-size:15px;font-weight:750;list-style:none">COIN QUALIFYING DIAGNOSTIC</summary>
  <p class="intro" style="color:var(--muted);font-size:12px;margin:5px 0">Every selected coin is checked on all four Supertrend timeframes. This diagnostic explains its current direction, RSI / 15m confirmation gates and whether it entered a current-state display box. It does not change qualification or alerts.</p>
  <div class="perf-grid"><div class="perf-metric"><span>Selected coins</span><strong id="qualDiagCoins">0</strong></div><div class="perf-metric"><span>Qualified timeframe rows</span><strong id="qualDiagQualified">0</strong></div><div class="perf-metric"><span>Not qualified</span><strong id="qualDiagRejected">0</strong></div><div class="perf-metric"><span>Data issues</span><strong id="qualDiagErrors">0</strong></div></div>
@@ -398,6 +410,13 @@ const $=id=>document.getElementById(id);
 let running=false,busy=false,loopTimer=null,exchangeSymbols=null,rateLimited=false,rateLimitUntil=0,operationMode='closed';
 const currentStates=Object.fromEntries(TFS.map(tf=>[tf,{bull:new Map(),bear:new Map()}]));
 const qualifyingDiagnostics=new Map();
+const RSI_QUALIFICATION_TFS=['1m','3m','5m','15m','30m','1h','2h','4h'];
+const RSI_QUALIFICATION_THRESHOLD=80;
+const RSI_QUALIFICATION_RETENTION_MS=24*60*60*1000;
+const RSI_QUALIFICATION_STORAGE_KEY='shortHunterRsi80Universe_v1';
+const rsiQualificationEntries=new Map();
+const rsiQualificationAbove=new Map();
+let rsiQualificationRenderTimer=null;
 const alertFeed=new Map();
 const macdCandleCounts=new Map();
 let alertRsiSortMode='newest';
@@ -714,7 +733,7 @@ async function seedFullMarketMonitorPair(symbol,tf,generation){
   const candles=closedRows.map(row=>({openTime:Number(row[0]),closeTime:Number(row[6]),h:Number(row[2]),l:Number(row[3]),c:Number(row[4])}));
   if(tf==='3m'||tf==='5m')updateMacdFlipMonitor(symbol,tf,candles);
   const values=calculateRsiSeries(candles,14),rsi=values[values.length-1];
-  if(Number.isFinite(rsi))updateRsiMonitorAlert(symbol,tf,rsi,candles,true,true);
+  if(Number.isFinite(rsi)){updateRsiMonitorAlert(symbol,tf,rsi,candles,true,true);updateRsiQualification(symbol,tf,rsi,candles[candles.length-1].closeTime);}
   monitorSeeded.add(key);
  }catch(error){}finally{monitorSeedInFlight.delete(key);}
 }
@@ -741,7 +760,7 @@ function cacheKlineEvent(k,fullMarketOnly=false){
   if(shouldEvaluate&&monitorCandles.length>=16){
    if((k.i==='3m'||k.i==='5m')&&k.x===true)updateMacdFlipMonitor(k.s,k.i,monitorCandles);
    const series=calculateRsiSeries(monitorCandles,14),value=series[series.length-1];
-   if(Number.isFinite(value))updateRsiMonitorAlert(k.s,k.i,value,monitorCandles,k.x===true,false);
+   if(Number.isFinite(value)){updateRsiMonitorAlert(k.s,k.i,value,monitorCandles,k.x===true,false);updateRsiQualification(k.s,k.i,value,monitorCandles[monitorCandles.length-1].closeTime);}
   }
   // Preserve the existing independent RSI-MACD event monitor behaviour.
   if(!fullMarketOnly&&(k.i==='3m'||k.i==='5m')&&$('rsiMacdEnabled_'+k.i)&&$('rsiMacdEnabled_'+k.i).checked&&(operationMode==='live'||k.x===true)){
@@ -800,6 +819,52 @@ function renderQualifyingDiagnostics(){
  $('qualDiagCoins').textContent=String(symbols.length);$('qualDiagQualified').textContent=String(counts.qualified);$('qualDiagRejected').textContent=String(counts.rejected);$('qualDiagErrors').textContent=String(counts.errors);
  $('qualDiagStatus').textContent=busy?'Scan in progress · '+qualifyingDiagnostics.size+' of '+(symbols.length*TFS.length)+' coin/timeframe checks reported.':'Latest scan · '+counts.qualified+' qualified · '+counts.rejected+' not qualified · '+counts.errors+' data issues.';
  $('qualDiagRows').innerHTML=rows.join('')||'<tr><td colspan="7">No diagnostic results yet.</td></tr>';
+}
+function persistRsiQualificationState(){
+ try{localStorage.setItem(RSI_QUALIFICATION_STORAGE_KEY,JSON.stringify({entries:[...rsiQualificationEntries.entries()],above:[...rsiQualificationAbove.entries()]}));}catch(error){}
+}
+function loadRsiQualificationState(){
+ try{
+  const raw=localStorage.getItem(RSI_QUALIFICATION_STORAGE_KEY);if(!raw)return;
+  const saved=JSON.parse(raw);if(!saved||typeof saved!=='object')return;
+  const now=Date.now();
+  for(const pair of Array.isArray(saved.entries)?saved.entries:[]){
+   if(!Array.isArray(pair)||pair.length!==2)continue;
+   const [symbol,entry]=pair;
+   if(typeof symbol!=='string'||!entry||!Number.isFinite(Number(entry.expiresAt))||Number(entry.expiresAt)<=now)continue;
+   const triggers={};
+   for(const tf of RSI_QUALIFICATION_TFS){const item=entry.triggers&&entry.triggers[tf];if(item&&Number.isFinite(Number(item.rsi))&&Number.isFinite(Number(item.time)))triggers[tf]={rsi:Number(item.rsi),time:Number(item.time)};}
+   if(Object.keys(triggers).length)rsiQualificationEntries.set(symbol,{symbol,qualifiedAt:Number(entry.qualifiedAt)||now,expiresAt:Number(entry.expiresAt),lastQualification:entry.lastQualification||null,triggers});
+  }
+  for(const pair of Array.isArray(saved.above)?saved.above:[])if(Array.isArray(pair)&&pair.length===2&&typeof pair[0]==='string')rsiQualificationAbove.set(pair[0],Boolean(pair[1]));
+ }catch(error){}
+}
+function updateRsiQualification(symbol,tf,rsi,time){
+ if(!RSI_QUALIFICATION_TFS.includes(tf)||!Number.isFinite(rsi))return;
+ const key=symbol+'|'+tf,above=rsi>=RSI_QUALIFICATION_THRESHOLD,wasAbove=rsiQualificationAbove.get(key)===true;
+ rsiQualificationAbove.set(key,above);
+ if(!above||wasAbove)return;
+ const now=Date.now(),entry=rsiQualificationEntries.get(symbol)||{symbol,qualifiedAt:now,expiresAt:now+RSI_QUALIFICATION_RETENTION_MS,lastQualification:null,triggers:{}};
+ entry.qualifiedAt=now;entry.expiresAt=now+RSI_QUALIFICATION_RETENTION_MS;
+ entry.lastQualification={tf,rsi,time:Number.isFinite(time)?time:now};entry.triggers[tf]={rsi,time:Number.isFinite(time)?time:now};
+ rsiQualificationEntries.set(symbol,entry);persistRsiQualificationState();renderRsiQualificationUniverse();
+}
+function renderRsiQualificationUniverse(){
+ const now=Date.now();let expired=false;
+ for(const [symbol,entry] of rsiQualificationEntries){if(now>=entry.expiresAt){rsiQualificationEntries.delete(symbol);expired=true;}}
+ if(expired)persistRsiQualificationState();
+ const entries=[...rsiQualificationEntries.values()].sort((a,b)=>b.qualifiedAt-a.qualifiedAt);
+ const events=entries.reduce((sum,entry)=>sum+Object.keys(entry.triggers).length,0);
+ $('rsiQualUniverseSize').textContent=String(monitorMarketSymbols.length);$('rsiQualCoinCount').textContent=String(entries.length);$('rsiQualEventCount').textContent=String(events);
+ $('rsiQualStatus').textContent=(running?'Full-market Binance WebSocket feeds active':'Scanner stopped · saved qualification entries retained')+' · 8 timeframes · any one crossing ≥80 qualifies · each new crossing resets the 24-hour timer.';
+ const rows=entries.map(entry=>{
+  const readings=RSI_QUALIFICATION_TFS.filter(tf=>entry.triggers[tf]).map(tf=>'<span class="rsi-qualification-rsi"><b>'+tf.toUpperCase()+'</b> '+entry.triggers[tf].rsi.toFixed(1)+'</span>').join(' · ');
+  const latest=entry.lastQualification,latestText=latest?latest.tf.toUpperCase()+' · RSI '+latest.rsi.toFixed(1)+'<br>'+new Date(latest.time).toLocaleString():'—';
+  const remaining=Math.max(0,entry.expiresAt-now),hours=Math.floor(remaining/3600000),minutes=Math.floor((remaining%3600000)/60000),seconds=Math.floor((remaining%60000)/1000);
+  const countdown=[hours,minutes,seconds].map(v=>String(v).padStart(2,'0')).join(':');
+  return '<tr><td><b>'+entry.symbol+'</b></td><td>'+readings+'</td><td>'+latestText+'</td><td class="rsi-qualification-countdown">'+countdown+'</td></tr>';
+ }).join('');
+ $('rsiQualRows').innerHTML=rows||'<tr><td colspan="4" class="rsi-qualification-empty">No coins have crossed RSI 80 yet.</td></tr>';
 }
 function renderVerification(){
  const rows=TFS.map(tf=>{const s=scanStats[tf];return '<tr><td class="tf">'+tf+'</td><td>'+s.checked+'</td><td>'+s.errors+'</td><td>'+s.candles+'</td><td>'+(s.lastClose?new Date(s.lastClose).toLocaleTimeString(): '—')+'</td></tr>';}).join('');
@@ -1653,6 +1718,10 @@ renderPerformance();
 renderEmaTouchAlerts();
 renderRsiMacdAlerts();
 loadSettings();
+loadRsiQualificationState();
+renderRsiQualificationUniverse();
+if(rsiQualificationRenderTimer!==null)clearInterval(rsiQualificationRenderTimer);
+rsiQualificationRenderTimer=setInterval(renderRsiQualificationUniverse,1000);
 refreshReversalUniverseSelection();
 draw();
 function updateUniverseControls(){
