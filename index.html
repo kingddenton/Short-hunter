@@ -842,8 +842,9 @@ function loadRsiQualificationState(){
 function updateRsiQualification(symbol,tf,rsi,time){
  if(!RSI_QUALIFICATION_TFS.includes(tf)||!Number.isFinite(rsi))return;
  const key=symbol+'|'+tf,above=rsi>=RSI_QUALIFICATION_THRESHOLD,wasAbove=rsiQualificationAbove.get(key)===true;
+ if(above===wasAbove)return;
  rsiQualificationAbove.set(key,above);
- if(!above||wasAbove)return;
+ if(!above){persistRsiQualificationState();return;}
  const now=Date.now(),entry=rsiQualificationEntries.get(symbol)||{symbol,qualifiedAt:now,expiresAt:now+RSI_QUALIFICATION_RETENTION_MS,lastQualification:null,triggers:{}};
  entry.qualifiedAt=now;entry.expiresAt=now+RSI_QUALIFICATION_RETENTION_MS;
  entry.lastQualification={tf,rsi,time:Number.isFinite(time)?time:now};entry.triggers[tf]={rsi,time:Number.isFinite(time)?time:now};
