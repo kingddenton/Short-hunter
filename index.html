@@ -474,7 +474,14 @@ function refreshReversalUniverseSelection(){
  reversalUniverseEligibleSymbols=new Set(reversalUniverseEligibility.keys());
  renderReversalUniverseDiagnostic();
 }
+function isRsi80Qualified(symbol){
+ const entry=rsiQualificationEntries.get(symbol);
+ if(!entry)return false;
+ if(Date.now()>=entry.expiresAt){rsiQualificationEntries.delete(symbol);persistRsiQualificationState();renderRsiQualificationUniverse();return false;}
+ return true;
+}
 function isReversalUniverseEligible(symbol){
+ if(isRsi80Qualified(symbol))return true;
  const eligibility=reversalUniverseEligibility.get(symbol);
  if(!eligibility)return false;
  if(Date.now()>=eligibility.expiresAt){reversalUniverseEligibility.delete(symbol);reversalUniverseEligibleSymbols.delete(symbol);renderReversalUniverseDiagnostic();return false;}
@@ -684,7 +691,7 @@ function updateRsiMonitorAlert(symbol,tf,rsi,candles,closedCandle=false,silent=f
  }
  }
  if(candles&&closedCandle){
-  if(reversalUniverseSymbols.has(symbol))processRsiMonitorMacdContraction(symbol,tf,candles,rsi,silent);
+  if(isReversalUniverseEligible(symbol))processRsiMonitorMacdContraction(symbol,tf,candles,rsi,silent);
   // Once armed, reversal watches continue to confirmation even if the symbol leaves the selected universe.
   processRsiMonitorRecoveryMacdFlip(symbol,tf,candles,rsi,silent);
   processRsiMonitorRedMacdFlip(symbol,tf,candles,rsi,silent);
