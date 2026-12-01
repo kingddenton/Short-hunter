@@ -1336,7 +1336,7 @@ function renderPerformance(){
  $('perfMissing').textContent=p.missingJobs.length?'Not-started jobs: '+p.missingJobs.join(', '):'All selected symbol/timeframe jobs were started.';
  $('perfHistory').innerHTML=performance.history.slice().reverse().map((x,i)=>'<tr><td>'+(performance.history.length-i)+'</td><td>'+x.workers+'</td><td>'+x.duration.toFixed(1)+'s</td><td>'+x.coins+'</td><td>'+x.startedJobs+'/'+x.totalJobs+'</td><td>'+x.finishedJobs+'</td><td>'+x.failures+'</td><td>'+x.notStarted+'</td><td>'+x.cacheHits+'</td></tr>').join('')||'<tr><td colspan="7">No completed scans yet.</td></tr>';
 }
-async function scan(){
+async async function scan(){
  if(busy)return;
  if(Date.now()<rateLimitUntil){status('Binance cooldown active · waiting '+Math.ceil((rateLimitUntil-Date.now())/1000)+'s before the next request');return}
  rateLimited=false;
@@ -1794,8 +1794,7 @@ updateUniverseControls();
    };
    await Promise.all(Array.from({length:8},worker));
    hits.sort((a,b)=>b.valueChange-a.valueChange);
-   $('oiSurgeRows').innerHTML=hits.length?hits.map(x=>'<tr style="border-top:1px solid var(--line)"><td style="padding:8px;font-weight:800">'+x.symbol+'</td><td style="color:var(--green);font-weight:800">'+pct(x.valueChange)+'</td><td style="font-weight:750">'+pct(x.qtyChange)+'</td><td>
-</html>+fmt(x.newValue)+'</td><td>'+new Date(x.time).toLocaleTimeString()+'</td></tr>').join(''):'<tr><td colspan="5" class="empty" style="padding:10px">No coins above '+threshold.toFixed(1)+'% USD OI change in this window.</td></tr>';
+   $('oiSurgeRows').innerHTML=hits.length?hits.map(x=>'<tr style="border-top:1px solid var(--line)"><td style="padding:8px;font-weight:800">'+x.symbol+'</td><td style="color:var(--green);font-weight:800">'+pct(x.valueChange)+'</td><td style="font-weight:750">'+pct(x.qtyChange)+'</td><td>'+fmt(x.newValue)+'</td><td>'+new Date(x.time).toLocaleTimeString()+'</td></tr>').join(''):'<tr><td colspan="5" class="empty" style="padding:10px">No coins above '+threshold.toFixed(1)+'% USD OI change in this window.</td></tr>';
    $('oiSurgeStatus').textContent='Complete · '+hits.length+' alerts · '+done+'/'+universe.length+' checked · '+errors+' errors · '+new Date().toLocaleTimeString();
    lastScan=Date.now();
   }catch(e){$('oiSurgeStatus').textContent='Scan failed: '+String(e.message||e);$('oiSurgeRows').innerHTML='<tr><td colspan="5" class="empty">Could not retrieve OI data. Try again.</td></tr>';}
