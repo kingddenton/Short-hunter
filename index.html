@@ -2000,7 +2000,7 @@ updateUniverseControls();
    const readings=selected.has(tf)?universe.map(coin=>({coin,macd:macdReadings.get(coin.symbol+'|'+tf)})).filter(x=>x.macd):[];
    const bull=readings.filter(x=>x.macd.direction==='BULLISH'),bear=readings.filter(x=>x.macd.direction==='BEARISH');
    const pending=selected.has(tf)?universe.length-readings.length:0;
-   const rows=items=>items.length?items.map(x=>'<div class="oiu-alert"><strong>'+x.coin.symbol+'</strong><small>'+x.macd.histogram.toPrecision(6)+' · OI '+pct(x.coin.change)+'</small></div>').join(''):'<div class="empty">None</div>';
+   const rows=items=>items.length?items.map(x=>'<div class="oiu-alert"><strong>'+x.coin.symbol+'</strong><small>'+x.macd.candleCount+' candles · OI '+pct(x.coin.change)+'</small></div>').join(''):'<div class="empty">None</div>';
    card.innerHTML='<h3>'+tf+' · MACD <span class="status">'+(bull.length+bear.length)+'</span></h3>'+
     (selected.has(tf)?'<div class="oiu-macd-side bull"><strong>BULLISH · '+bull.length+'</strong>'+rows(bull)+'</div><div class="oiu-macd-side bear"><strong>BEARISH · '+bear.length+'</strong>'+rows(bear)+'</div>'+(pending?'<div class="empty">'+pending+' coins awaiting MACD seed</div>':''):'<div class="empty">Timeframe disabled</div>');
   }
@@ -2043,9 +2043,18 @@ updateUniverseControls();
   const rows=(macdCandles.get(key)||[]).filter(x=>Number(x[6])<Date.now());
   if(rows.length<35)return;
   const closes=rows.map(x=>Number(x[4])),fast=ema(closes,12),slow=ema(closes,26),line=fast.map((v,i)=>v-slow[i]),signal=ema(line,9);
-  const histogram=line[line.length-1]-signal[signal.length-1];
+  const histograms=line.map((v,i)=>v-signal[i]),histogram=histograms[histograms.length-1];
   if(!Number.isFinite(histogram))return;
-  macdReadings.set(key,{histogram,direction:histogram>0?'BULLISH':histogram<0?'BEARISH':'NEUTRAL'});
+  const direction=histogram>0?'BULLISH':histogram<0?'BEARISH':'NEUTRAL';
+  let candleCount=0;
+  if(direction!=='NEUTRAL'){
+   for(let i=histograms.length-1;i>=0;i--){
+    if(direction==='BULLISH'&&histograms[i]>0)candleCount++;
+    else if(direction==='BEARISH'&&histograms[i]<0)candleCount++;
+    else break;
+   }
+  }
+  macdReadings.set(key,{direction,candleCount});
   macdUpdatedAt=Date.now();
  }
  async function seedMacdPair(symbol,tf,generation){
