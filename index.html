@@ -1336,7 +1336,7 @@ function renderPerformance(){
  $('perfMissing').textContent=p.missingJobs.length?'Not-started jobs: '+p.missingJobs.join(', '):'All selected symbol/timeframe jobs were started.';
  $('perfHistory').innerHTML=performance.history.slice().reverse().map((x,i)=>'<tr><td>'+(performance.history.length-i)+'</td><td>'+x.workers+'</td><td>'+x.duration.toFixed(1)+'s</td><td>'+x.coins+'</td><td>'+x.startedJobs+'/'+x.totalJobs+'</td><td>'+x.finishedJobs+'</td><td>'+x.failures+'</td><td>'+x.notStarted+'</td><td>'+x.cacheHits+'</td></tr>').join('')||'<tr><td colspan="7">No completed scans yet.</td></tr>';
 }
-async async function scan(){
+async function scan(){
  if(busy)return;
  if(Date.now()<rateLimitUntil){status('Binance cooldown active · waiting '+Math.ceil((rateLimitUntil-Date.now())/1000)+'s before the next request');return}
  rateLimited=false;
