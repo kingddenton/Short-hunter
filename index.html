@@ -2058,8 +2058,8 @@ updateUniverseControls();
   macdUpdatedAt=Date.now();
  }
  async function seedMacdPair(symbol,tf,generation){
-  const key=symbol+'|'+tf;if(macdSeeded.has(key)||macdSeedInFlight.has(key))return;
-  macdSeedInFlight.add(key);renderWsDiagnostic();
+  const key=symbol+'|'+tf,flightKey=generation+'|'+key;if(macdSeeded.has(key)||macdSeedInFlight.has(flightKey))return;
+  macdSeedInFlight.add(flightKey);renderWsDiagnostic();
   try{
    const response=await fetch(BASE+'/fapi/v1/klines?symbol='+encodeURIComponent(symbol)+'&interval='+tf+'&limit=100',{cache:'no-store'});
    if(!response.ok)throw new Error('Binance HTTP '+response.status);
@@ -2074,7 +2074,7 @@ updateUniverseControls();
    const combined=[...merged.values()].sort((a,b)=>Number(a[0])-Number(b[0])).slice(-120);
    macdCandles.set(key,combined);calculateMacd(key);macdSeeded.add(key);
   }catch(e){if(generation===macdGeneration)macdErrors++;}
-  finally{macdSeedInFlight.delete(key);renderBoxes();}
+  finally{macdSeedInFlight.delete(flightKey);renderBoxes();}
  }
  function closeMacdSockets(){
   for(const ws of macdSockets.values()){ws.onclose=null;ws.onerror=null;try{ws.close();}catch(e){}}
