@@ -1868,10 +1868,12 @@ updateUniverseControls();
  <div class="oiu-controls">
   <label class="status" for="oiuThreshold">24h USD OI increase above (%)</label><input id="oiuThreshold" type="number" min="0" step="0.1" value="5">
   <label class="status" for="oiuCandleCount">Alert duration (candles)</label><input id="oiuCandleCount" type="number" min="1" max="100" step="1" value="3">
+  <label class="status" for="oiuPriceTf">Universal price change TF</label><select id="oiuPriceTf"><option value="1m" selected>1m</option><option value="3m">3m</option><option value="5m">5m</option><option value="15m">15m</option><option value="30m">30m</option><option value="1h">1h</option><option value="4h">4h</option><option value="6h">6h</option></select>
+  <label class="status" for="oiuPriceMin">Min absolute price change (%)</label><input id="oiuPriceMin" type="number" min="0" step="0.01" value="0.2">
   <label class="status" for="oiuRefresh">Refresh</label><select id="oiuRefresh"><option value="30000">30 seconds</option><option value="60000" selected>60 seconds</option><option value="120000">2 minutes</option><option value="300000">5 minutes</option></select>
   <button class="primary" type="button" id="oiuStart">Start</button><button class="stop" type="button" id="oiuStop" disabled>Stop</button><button type="button" id="oiuScanNow">Scan now</button><button type="button" id="oiuClear">Clear alerts</button>
  </div>
- <div class="note">Universe: Binance USDⓈ-M USDT perpetuals with 24h USD OI change strictly above the threshold and at least the existing $2m 24h quote-volume floor. MACD flips are detected on completed candles. Each alert expires after the configured number of subsequent candles on its own timeframe.</div>
+ <div class="note">Universe: Binance USDⓈ-M USDT perpetuals with 24h USD OI change strictly above the threshold and at least the existing $2m 24h quote-volume floor. MACD flips are detected on completed candles. The universal price filter uses absolute price movement on the selected timeframe and applies equally to bullish and bearish alerts. Each alert expires after the configured number of subsequent candles on its own timeframe.</div>
  <div class="status" style="margin-top:12px">Enabled timeframes (editable)</div>
  <div class="oiu-tf-selectors" id="oiuTfSelectors">
   <label><input type="checkbox" value="1m" checked>1m</label><label><input type="checkbox" value="3m" checked>3m</label><label><input type="checkbox" value="5m" checked>5m</label><label><input type="checkbox" value="15m" checked>15m</label><label><input type="checkbox" value="30m" checked>30m</label><label><input type="checkbox" value="1h" checked>1h</label><label><input type="checkbox" value="4h" checked>4h</label><label><input type="checkbox" value="6h" checked>6h</label>
@@ -1915,10 +1917,11 @@ updateUniverseControls();
  const enabledTFs=()=>[...document.querySelectorAll('#oiuTfSelectors input:checked')].map(x=>x.value);
  const mapLimit=async(items,limit,fn)=>{let i=0;await Promise.all(Array.from({length:Math.min(limit,items.length)},async()=>{while(i<items.length){const item=items[i++];await fn(item);}}));};
  function renderAlerts(){
+  const duration=Math.max(1,Math.min(100,Math.floor(Number($('oiuCandleCount').value)||3)));
   for(const tf of TFS)for(const side of ['bull','bear']){
    const card=document.querySelector('.oiu-card[data-tf="'+tf+'"][data-side="'+side+'"]');
    const list=[...alerts.values()].filter(a=>a.tf===tf&&a.side===side).sort((a,b)=>b.time-a.time);
-   card.innerHTML='<h3>'+tf+' · '+(side==='bull'?'BULLISH':'BEARISH')+' MACD FLIPS</h3>'+(list.length?list.map(a=>'<div class="oiu-alert"><strong>'+a.symbol+'</strong><small>'+pct(a.histPct)+' hist · '+a.remaining+' candle'+(a.remaining===1?'':'s')+' left</small></div>').join(''):'<div class="empty">No active alerts</div>');
+   card.innerHTML='<h3>'+tf+' · '+(side==='bull'?'BULLISH':'BEARISH')+' MACD FLIPS</h3>'+(list.length?list.map(a=>'<div class="oiu-alert"><strong>'+a.symbol+' · '+(duration-a.remaining+1)+'/'+duration+' · OI '+pct(a.oiChange)+'</strong></div>').join(''):'<div class="empty">No active alerts</div>');
   }
  }
  function renderUniverse(){
@@ -1928,17 +1931,28 @@ updateUniverseControls();
  }
 
  function renderDiagnostic(){
-  const tfs=enabledTFs();
+  const tfs=monitoredTFs();
   $('oiuDiagCount').textContent=universe.length+' monitored coins';
   const total=universe.length*tfs.length,done=[...diagState.values()].filter(x=>x.status==='OK').length,errors=[...diagState.values()].filter(x=>x.status==='ERROR').length;
   $('oiuDiagSummary').textContent='Coins in OI universe: '+universe.length+' · Enabled timeframes: '+(tfs.join(', ')||'none')+' · Coin/TF checks: '+total+' · Successful checks recorded: '+done+' · Errors: '+errors;
   $('oiuDiagRows').innerHTML=universe.length?universe.map(coin=>{const states=tfs.map(tf=>{const x=diagState.get(coin.symbol+'|'+tf);return '<span class="oiu-diag-tf '+(x?.status==='OK'?'ok':x?.status==='ERROR'?'err':'')+'">'+tf+': '+(x?.status==='OK'?'OK':x?.status==='ERROR'?'ERROR':'PENDING')+'</span>';}).join('');const records=tfs.map(tf=>diagState.get(coin.symbol+'|'+tf)).filter(Boolean).sort((a,b)=>b.checked-a.checked),latest=records[0];return '<tr><td><strong>'+coin.symbol+'</strong></td><td style="color:var(--green);font-weight:800">'+pct(coin.change)+'</td><td>'+states+'</td><td>'+(latest?stamp(latest.checked):'Not checked')+'</td><td>'+(latest?latest.message:'Waiting')+'</td></tr>';}).join(''):'<tr><td colspan="5" class="empty">No coins currently qualify for the OI universe.</td></tr>';
  }
- function addFlip(symbol,tf,side,time,histPct){
+ function monitoredTFs(){return [...new Set([...enabledTFs(),$('oiuPriceTf').value])];}
+ function getAbsolutePriceChange(symbol){
+  const tf=$('oiuPriceTf').value,rows=candleHistory.get(symbol+'|'+tf)||[];
+  if(rows.length<2)return null;
+  const previous=rows[rows.length-2].close,current=rows[rows.length-1].close;
+  if(!(previous>0&&current>0))return null;
+  return Math.abs((current-previous)/previous*100);
+ }
+ function addFlip(symbol,tf,side,time){
   const key=symbol+'|'+tf+'|'+side+'|'+time;
   if(alerts.has(key))return;
+  const priceChange=getAbsolutePriceChange(symbol),minimum=Math.max(0,Number($('oiuPriceMin').value)||0);
+  if(priceChange===null||priceChange<minimum)return;
   const duration=Math.max(1,Math.min(100,Math.floor(Number($('oiuCandleCount').value)||3)));
-  alerts.set(key,{symbol,tf,side,time,histPct,remaining:duration});
+  const oiChange=universe.find(x=>x.symbol===symbol)?.change??0;
+  alerts.set(key,{symbol,tf,side,time,priceChange,oiChange,remaining:duration});
  }
  function processSeries(symbol,tf,candles){
   if(!candles||candles.length<35)return;
@@ -1951,8 +1965,8 @@ updateUniverseControls();
    const t=candles[i].time;if(t<=previous)continue;
    const before=hist[i-1],after=hist[i];
    if(Number.isFinite(before)&&Number.isFinite(after)){
-    if(before<=0&&after>0)addFlip(symbol,tf,'bull',t,after/Math.max(Math.abs(closes[i]),1e-12)*100);
-    if(before>=0&&after<0)addFlip(symbol,tf,'bear',t,after/Math.max(Math.abs(closes[i]),1e-12)*100);
+    if(before<=0&&after>0)addFlip(symbol,tf,'bull',t);
+    if(before>=0&&after<0)addFlip(symbol,tf,'bear',t);
    }
    for(const [id,a] of alerts){if(a.symbol===symbol&&a.tf===tf&&a.time<t){a.remaining--;if(a.remaining<=0)alerts.delete(id);}}
   }
@@ -2029,7 +2043,7 @@ updateUniverseControls();
   $('oiuStatus').textContent='OI universe updated · '+universe.length+' qualifying / '+symbols.length+' eligible · '+errors+' data errors · '+stamp(Date.now());
  }
  async function scanMACD(){
-  const jobs=[];for(const coin of universe)for(const tf of enabledTFs())jobs.push({symbol:coin.symbol,tf});
+  const jobs=[];for(const coin of universe)for(const tf of monitoredTFs())jobs.push({symbol:coin.symbol,tf});
   if(!jobs.length){stopOiSockets();renderAlerts();renderDiagnostic();return;}
   const errors=await seedJobs(jobs);if(running){await syncOiSockets();$('oiuStatus').textContent='MACD WebSocket active · '+jobs.length+' coin/timeframe streams'+(errors?' · '+errors+' history errors':'');}else{$('oiuStatus').textContent='One-time history check complete · start monitor for live WebSocket updates';}
  }
