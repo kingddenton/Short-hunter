@@ -1898,13 +1898,13 @@ updateUniverseControls();
  </div>
  <div class="row" style="justify-content:space-between;margin-top:18px"><h3 style="font-size:15px;margin:0">QUALIFYING 24H OI UNIVERSE</h3><span class="status" id="oiuUniverseCount">0 coins</span></div>
  <div style="overflow-x:auto"><table class="oiu-universe-table"><thead><tr><th>Coin</th><th>24h USD OI change</th><th>Live USD OI</th><th>Updated</th></tr></thead><tbody id="oiuUniverseRows"><tr><td colspan="4" class="empty">Start the monitor to build the universe.</td></tr></tbody></table></div>
- <section class="oiu-diagnostic"><div class="row" style="justify-content:space-between"><h3>MONITORING DIAGNOSTIC · COINS & TIMEFRAMES</h3><span class="status" id="oiuDiagCount">0 monitored</span></div><div class="oiu-diag-summary" id="oiuDiagSummary">No monitoring jobs have run yet.</div><div style="overflow-x:auto"><table class="oiu-diag-table"><thead><tr><th>Coin</th><th>24h OI change</th><th>Enabled TFs</th><th>Last checked</th><th>Result</th></tr></thead><tbody id="oiuDiagRows"><tr><td colspan="5" class="empty">Start the monitor to see every coin being monitored.</td></tr></tbody></table></div></section>
+ <section class="oiu-diagnostic"><div class="row" style="justify-content:space-between"><h3>MONITORING DIAGNOSTIC · COINS & TIMEFRAMES</h3><span class="status" id="oiuDiagCount">0 monitored</span></div><div class="oiu-diag-summary" id="oiuDiagSummary">No monitoring jobs have run yet.</div><div style="overflow-x:auto"><table class="oiu-diag-table"><thead><tr><th>Coin</th><th>24h OI change</th><th>Enabled TFs</th><th>Last checked</th><th>Feed status</th><th>Alert decision / disqualification reason</th></tr></thead><tbody id="oiuDiagRows"><tr><td colspan="6" class="empty">Start the monitor to see every coin being monitored.</td></tr></tbody></table></div></section>
 </section>
 <script>
 (()=>{
  const $=id=>document.getElementById(id),BASE='https://fapi.binance.com';
  const TFS=['1m','3m','5m','15m','30m','1h','4h','6h'];
- const alerts=new Map(),lastProcessed=new Map(),oiCache=new Map(),diagState=new Map(),candleHistory=new Map(),wsGroups=new Map();
+ const alerts=new Map(),lastProcessed=new Map(),oiCache=new Map(),diagState=new Map(),alertDecision=new Map(),candleHistory=new Map(),wsGroups=new Map();
  let running=false,busy=false,timer=null,universe=[],universeAt=0,wsSignature='',wsStopped=true;
  const WS_BASE='wss://fstream.binance.com/stream?streams=';
  const WS_CHUNK=180;
@@ -1935,7 +1935,7 @@ updateUniverseControls();
   $('oiuDiagCount').textContent=universe.length+' monitored coins';
   const total=universe.length*tfs.length,done=[...diagState.values()].filter(x=>x.status==='OK').length,errors=[...diagState.values()].filter(x=>x.status==='ERROR').length;
   $('oiuDiagSummary').textContent='Coins in OI universe: '+universe.length+' · Enabled timeframes: '+(tfs.join(', ')||'none')+' · Coin/TF checks: '+total+' · Successful checks recorded: '+done+' · Errors: '+errors;
-  $('oiuDiagRows').innerHTML=universe.length?universe.map(coin=>{const states=tfs.map(tf=>{const x=diagState.get(coin.symbol+'|'+tf);return '<span class="oiu-diag-tf '+(x?.status==='OK'?'ok':x?.status==='ERROR'?'err':'')+'">'+tf+': '+(x?.status==='OK'?'OK':x?.status==='ERROR'?'ERROR':'PENDING')+'</span>';}).join('');const records=tfs.map(tf=>diagState.get(coin.symbol+'|'+tf)).filter(Boolean).sort((a,b)=>b.checked-a.checked),latest=records[0];return '<tr><td><strong>'+coin.symbol+'</strong></td><td style="color:var(--green);font-weight:800">'+pct(coin.change)+'</td><td>'+states+'</td><td>'+(latest?stamp(latest.checked):'Not checked')+'</td><td>'+(latest?latest.message:'Waiting')+'</td></tr>';}).join(''):'<tr><td colspan="5" class="empty">No coins currently qualify for the OI universe.</td></tr>';
+  $('oiuDiagRows').innerHTML=universe.length?universe.map(coin=>{const states=tfs.map(tf=>{const x=diagState.get(coin.symbol+'|'+tf);return '<span class="oiu-diag-tf '+(x?.status==='OK'?'ok':x?.status==='ERROR'?'err':'')+'">'+tf+': '+(x?.status==='OK'?'OK':x?.status==='ERROR'?'ERROR':'PENDING')+'</span>';}).join('');const records=tfs.map(tf=>diagState.get(coin.symbol+'|'+tf)).filter(Boolean).sort((a,b)=>b.checked-a.checked),latest=records[0],decisions=tfs.map(tf=>{const d=alertDecision.get(coin.symbol+'|'+tf);return d?'<span class="oiu-diag-tf '+(d.accepted?'ok':'err')+'">'+tf+': '+d.message+'</span>':'<span class="oiu-diag-tf">'+tf+': Awaiting MACD flip</span>';}).join('');return '<tr><td><strong>'+coin.symbol+'</strong></td><td style="color:var(--green);font-weight:800">'+pct(coin.change)+'</td><td>'+states+'</td><td>'+(latest?stamp(latest.checked):'Not checked')+'</td><td>'+(latest?latest.message:'Waiting')+'</td><td>'+decisions+'</td></tr>';}).join(''):'<tr><td colspan="6" class="empty">No coins currently qualify for the OI universe.</td></tr>';
  }
  function monitoredTFs(){return [...new Set([...enabledTFs(),$('oiuPriceTf').value])];}
  function getAbsolutePriceChange(symbol){
@@ -1946,13 +1946,16 @@ updateUniverseControls();
   return Math.abs((current-previous)/previous*100);
  }
  function addFlip(symbol,tf,side,time){
-  const key=symbol+'|'+tf+'|'+side+'|'+time;
-  if(alerts.has(key))return;
+  const key=symbol+'|'+tf+'|'+side+'|'+time,decisionKey=symbol+'|'+tf;
+  if(alerts.has(key)){alertDecision.set(decisionKey,{accepted:true,message:'Already active alert'});renderDiagnostic();return;}
   const priceChange=getAbsolutePriceChange(symbol),minimum=Math.max(0,Number($('oiuPriceMin').value)||0);
-  if(priceChange===null||priceChange<minimum)return;
+  if(priceChange===null){alertDecision.set(decisionKey,{accepted:false,message:'Rejected: price-change candle data unavailable on '+$('oiuPriceTf').value});renderDiagnostic();return;}
+  if(priceChange<minimum){alertDecision.set(decisionKey,{accepted:false,message:'Rejected: absolute price change '+priceChange.toFixed(3)+'% below '+minimum.toFixed(3)+'% on '+$('oiuPriceTf').value});renderDiagnostic();return;}
   const duration=Math.max(1,Math.min(100,Math.floor(Number($('oiuCandleCount').value)||3)));
   const oiChange=universe.find(x=>x.symbol===symbol)?.change??0;
   alerts.set(key,{symbol,tf,side,time,priceChange,oiChange,remaining:duration});
+  alertDecision.set(decisionKey,{accepted:true,message:'QUALIFIED '+side.toUpperCase()+' · price change '+priceChange.toFixed(3)+'% ≥ '+minimum.toFixed(3)+'%'});
+  renderAlerts();renderDiagnostic();
  }
  function processSeries(symbol,tf,candles){
   if(!candles||candles.length<35)return;
@@ -1966,7 +1969,8 @@ updateUniverseControls();
    const before=hist[i-1],after=hist[i];
    if(Number.isFinite(before)&&Number.isFinite(after)){
     if(before<=0&&after>0)addFlip(symbol,tf,'bull',t);
-    if(before>=0&&after<0)addFlip(symbol,tf,'bear',t);
+    else if(before>=0&&after<0)addFlip(symbol,tf,'bear',t);
+    else alertDecision.set(symbol+'|'+tf,{accepted:false,message:'No MACD histogram zero-cross on latest closed candle'});
    }
    for(const [id,a] of alerts){if(a.symbol===symbol&&a.tf===tf&&a.time<t){a.remaining--;if(a.remaining<=0)alerts.delete(id);}}
   }
