@@ -1917,10 +1917,11 @@ updateUniverseControls();
  <div class="row" style="justify-content:space-between"><h2 style="font-size:18px;margin:0">24H OI UNIVERSE</h2><span class="status" id="oiuStatus">Ready · waiting to scan</span></div>
  <div class="oiu-controls">
   <label class="status" for="oiuThreshold">24h USD OI increase above (%)</label><input id="oiuThreshold" type="number" min="0" step="0.1" value="5">
+  <label class="status" for="oiuMacdCandleLimit">MACD flip candle limit</label><input id="oiuMacdCandleLimit" type="number" min="1" max="100" step="1" value="5" style="width:70px">
   <label class="status" for="oiuRefresh">Refresh</label><select id="oiuRefresh"><option value="30000">30 seconds</option><option value="60000" selected>60 seconds</option><option value="120000">2 minutes</option><option value="300000">5 minutes</option></select>
   <button class="primary" type="button" id="oiuStart">Start</button><button class="stop" type="button" id="oiuStop" disabled>Stop</button><button type="button" id="oiuScanNow">Scan now</button><button type="button" id="oiuClear">Clear boxes</button>
  </div>
- <div class="note">Universe qualification: Binance USDⓈ-M USDT perpetuals with 24h USD OI increase strictly above the threshold and at least $2m 24h quote volume. MACD (12,26,9) on the latest completed candle sorts each qualifying coin into bullish or bearish lists independently for each enabled timeframe. MACD does not change OI universe membership.</div>
+ <div class="note">Universe qualification: Binance USDⓈ-M USDT perpetuals with 24h USD OI increase strictly above the threshold and at least $2m 24h quote volume. MACD (12,26,9) on the latest completed candle sorts each qualifying coin into bullish or bearish lists independently for each enabled timeframe. A coin appears from candle 1 of a new MACD flip and remains through the editable candle limit; it is removed when its count exceeds that limit. A new flip starts a fresh count. MACD does not change OI universe membership.</div>
  <div class="status" id="oiuMacdStatus">MACD 12,26,9 · waiting for first scan</div>
  <section class="panel" id="oiuWsDiagnostic" style="margin:12px 0;padding:12px;border-color:#386b61">
   <div class="row" style="justify-content:space-between;align-items:center">
@@ -1997,7 +1998,8 @@ updateUniverseControls();
   const selected=new Set(enabledTFs());
   for(const tf of TFS){
    const card=document.querySelector('.oiu-card[data-tf="'+tf+'"]');if(!card)continue;
-   const readings=selected.has(tf)?universe.map(coin=>({coin,macd:macdReadings.get(coin.symbol+'|'+tf)})).filter(x=>x.macd):[];
+   const candleLimit=Math.max(1,Math.min(100,Math.floor(Number($('oiuMacdCandleLimit')?.value)||5)));
+   const readings=selected.has(tf)?universe.map(coin=>({coin,macd:macdReadings.get(coin.symbol+'|'+tf)})).filter(x=>x.macd&&x.macd.direction!=='NEUTRAL'&&x.macd.candleCount>=1&&x.macd.candleCount<=candleLimit):[];
    const bull=readings.filter(x=>x.macd.direction==='BULLISH'),bear=readings.filter(x=>x.macd.direction==='BEARISH');
    const pending=selected.has(tf)?universe.length-readings.length:0;
    const rows=items=>items.length?items.map(x=>'<div class="oiu-alert"><strong>'+x.coin.symbol+'</strong><small>'+x.macd.candleCount+' candles · OI '+pct(x.coin.change)+'</small></div>').join(''):'<div class="empty">None</div>';
@@ -2150,6 +2152,7 @@ updateUniverseControls();
  $('oiuClear').onclick=()=>{universe=[];universeAt=0;stopMacdSockets();macdSymbolsKey='';macdReadings.clear();macdCandles.clear();macdSeeded.clear();macdSubscribedCoins=0;macdSubscribedTfCount=0;macdPlannedConnections=0;renderUniverse();$('oiuStatus').textContent='Boxes cleared · scan to rebuild the 24h OI universe';};
  document.querySelectorAll('#oiuTfSelectors input').forEach(el=>el.addEventListener('change',()=>{macdSymbolsKey='';if(running)syncMacdFeeds();else renderBoxes();}));
  $('oiuThreshold').addEventListener('change',()=>{universeAt=0;if(running)scan(true);});
+ $('oiuMacdCandleLimit').addEventListener('input',()=>renderBoxes());
  renderUniverse();
 })();
 </script>
