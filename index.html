@@ -1971,7 +1971,7 @@ updateUniverseControls();
   for(const tf of TFS)for(const side of ['bull','bear']){
    const card=document.querySelector('.oiu-card[data-tf="'+tf+'"][data-side="'+side+'"]');
    const list=[...alerts.values()].filter(a=>a.tf===tf&&a.side===side).sort((a,b)=>b.time-a.time);
-   card.innerHTML='<h3>'+tf+' · '+(side==='bull'?'BULLISH':'BEARISH')+' MACD FLIPS</h3>'+(list.length?list.map(a=>'<div class="oiu-alert"><strong>'+a.symbol+' · '+(duration-a.remaining+1)+'/'+duration+' · OI '+pct(a.oiChange)+'</strong></div>').join(''):'<div class="empty">No active alerts</div>');
+   card.innerHTML='<h3>'+tf+' · '+(side==='bull'?'BULLISH':'BEARISH')+' MACD FLIPS</h3>'+(list.length?list.map(a=>'<div class="oiu-alert"><strong>'+a.symbol+' · '+(duration-a.remaining+1)+'/'+duration+' · OI '+pct(a.oiChange)+' · Δ '+a.priceChange.toFixed(3)+'%</strong><small>'+stamp(a.time)+'</small></div>').join(''):'<div class="empty">No active alerts</div>');
   }
  }
  function renderUniverse(){
@@ -1989,8 +1989,13 @@ updateUniverseControls();
  }
  function monitoredTFs(){return [...new Set([...enabledTFs(),$('oiuPriceTf').value])];}
  function isMacdTF(tf){return enabledTFs().includes(tf);}
- function getAbsolutePriceChange(symbol){
-  const tf=$('oiuPriceTf').value,rows=candleHistory.get(symbol+'|'+tf)||[];
+ function getAbsolutePriceChange(symbol,eventTime){
+  const tf=$('oiuPriceTf').value;
+  // Match Short Hunter's established event-time price check: only use completed
+  // candles whose close time is at or before the MACD zero-cross candle close.
+  const rows=(candleHistory.get(symbol+'|'+tf)||[])
+   .filter(c=>Number.isFinite(c.time)&&c.time<=eventTime)
+   .sort((a,b)=>a.time-b.time);
   if(rows.length<2)return null;
   const previous=rows[rows.length-2].close,current=rows[rows.length-1].close;
   if(!(previous>0&&current>0))return null;
@@ -1999,7 +2004,7 @@ updateUniverseControls();
  function addFlip(symbol,tf,side,time){
   const key=symbol+'|'+tf+'|'+side+'|'+time,decisionKey=symbol+'|'+tf;
   if(alerts.has(key)){alertDecision.set(decisionKey,{accepted:true,alertKey:key,message:'Already active alert'});renderDiagnostic();return;}
-  const priceChange=getAbsolutePriceChange(symbol),minimum=Math.max(0,Number($('oiuPriceMin').value)||0);
+  const priceChange=getAbsolutePriceChange(symbol,time),minimum=Math.max(0,Number($('oiuPriceMin').value)||0);
   if(priceChange===null){alertDecision.set(decisionKey,{accepted:false,message:'Rejected: price-change candle data unavailable on '+$('oiuPriceTf').value});renderDiagnostic();return;}
   if(priceChange<minimum){alertDecision.set(decisionKey,{accepted:false,message:'Rejected: absolute price change '+priceChange.toFixed(3)+'% below '+minimum.toFixed(3)+'% on '+$('oiuPriceTf').value});renderDiagnostic();return;}
   const duration=Math.max(1,Math.min(100,Math.floor(Number($('oiuCandleCount').value)||3)));
@@ -2108,7 +2113,7 @@ updateUniverseControls();
   catch(e){$('oiuStatus').textContent='Monitor error · '+String(e&&e.message||e);}
   finally{busy=false;}
  }
- function schedule(){if(!running)return;scan(false).finally(()=>{if(running)timer=setTimeout(schedule,5*60*1000);});}
+ function schedule(){if(!running)return;scan(false).finally(()=>{if(running)timer=setTimeout(schedule,Math.max(30000,Number($('oiuRefresh').value)||60000));});}
  $('oiuStart').onclick=()=>{if(running)return;running=true;$('oiuStart').disabled=true;$('oiuStop').disabled=false;scan(true).finally(()=>{if(running)timer=setTimeout(schedule,Math.max(30000,Number($('oiuRefresh').value)||60000));});};
  $('oiuStop').onclick=()=>{running=false;if(timer)clearTimeout(timer);timer=null;stopOiSockets();$('oiuStart').disabled=false;$('oiuStop').disabled=true;$('oiuStatus').textContent='Stopped · active alerts retained';};
  $('oiuScanNow').onclick=()=>scan(true);
