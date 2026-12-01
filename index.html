@@ -2059,17 +2059,22 @@ updateUniverseControls();
  }
  async function seedMacdPair(symbol,tf,generation){
   const key=symbol+'|'+tf;if(macdSeeded.has(key)||macdSeedInFlight.has(key))return;
-  macdSeedInFlight.add(key);
+  macdSeedInFlight.add(key);renderWsDiagnostic();
   try{
    const response=await fetch(BASE+'/fapi/v1/klines?symbol='+encodeURIComponent(symbol)+'&interval='+tf+'&limit=100',{cache:'no-store'});
    if(!response.ok)throw new Error('Binance HTTP '+response.status);
    const rows=await response.json();
-   if(generation!==macdGeneration||!Array.isArray(rows)||rows.length<35)throw new Error('Insufficient seed candles');
+   if(generation!==macdGeneration)return;
+   if(!Array.isArray(rows)||rows.length<35)throw new Error('Insufficient seed candles');
    const closed=rows.filter(x=>Number(x[6])<Date.now()).slice(-100);
    if(closed.length<35)throw new Error('Insufficient completed candles');
-   macdCandles.set(key,closed);calculateMacd(key);macdSeeded.add(key);
-  }catch(e){macdErrors++;}
-  finally{macdSeedInFlight.delete(key);}
+   // Merge REST history with any completed WebSocket candles received while seeding.
+   const merged=new Map(closed.map(row=>[Number(row[0]),row]));
+   for(const row of (macdCandles.get(key)||[]))merged.set(Number(row[0]),row);
+   const combined=[...merged.values()].sort((a,b)=>Number(a[0])-Number(b[0])).slice(-120);
+   macdCandles.set(key,combined);calculateMacd(key);macdSeeded.add(key);
+  }catch(e){if(generation===macdGeneration)macdErrors++;}
+  finally{macdSeedInFlight.delete(key);renderBoxes();}
  }
  function closeMacdSockets(){
   for(const ws of macdSockets.values()){ws.onclose=null;ws.onerror=null;try{ws.close();}catch(e){}}
@@ -2109,19 +2114,19 @@ updateUniverseControls();
   };
  }
  async function syncMacdFeeds(){
-  const generation=macdGeneration;
   const symbols=[...new Set(universe.map(x=>x.symbol))].sort(),tfs=enabledTFs();
   const key=symbols.join(',')+'|'+tfs.join(',');
   if(key!==macdSymbolsKey){
-   macdSymbolsKey=key;stopMacdSockets();const nextGeneration=macdGeneration;
-   const needed=symbols.flatMap(symbol=>tfs.map(tf=>({symbol,tf}))).filter(x=>!macdSeeded.has(x.symbol+'|'+x.tf));
-   let seedIndex=0;
-   await Promise.all(Array.from({length:6},async()=>{while(seedIndex<needed.length&&running&&nextGeneration===macdGeneration){const item=needed[seedIndex++];await seedMacdPair(item.symbol,item.tf,nextGeneration);}}));
-   if(!running||nextGeneration!==macdGeneration)return;
-   const chunkSize=25,total=Math.ceil(symbols.length/chunkSize);
-   macdSubscribedCoins=symbols.length;macdSubscribedTfCount=tfs.length;macdPlannedConnections=total;renderWsDiagnostic();
+   macdSymbolsKey=key;stopMacdSockets();
+   const nextGeneration=macdGeneration,chunkSize=25,total=Math.ceil(symbols.length/chunkSize);
+   macdSubscribedCoins=symbols.length;macdSubscribedTfCount=tfs.length;macdPlannedConnections=total;
+   renderWsDiagnostic();
+   // Connect immediately. Historical REST candle seeding must never block WebSocket startup.
    for(let i=0;i<total;i++)connectMacdChunk(i,symbols.slice(i*chunkSize,(i+1)*chunkSize),nextGeneration);
    renderBoxes();
+   const needed=symbols.flatMap(symbol=>tfs.map(tf=>({symbol,tf}))).filter(x=>!macdSeeded.has(x.symbol+'|'+x.tf));
+   let seedIndex=0;
+   void Promise.all(Array.from({length:6},async()=>{while(seedIndex<needed.length&&running&&nextGeneration===macdGeneration){const item=needed[seedIndex++];await seedMacdPair(item.symbol,item.tf,nextGeneration);}}));
   }else if(!macdSockets.size&&symbols.length&&running){
    const nextGeneration=macdGeneration,chunkSize=25,total=Math.ceil(symbols.length/chunkSize);
    macdSubscribedCoins=symbols.length;macdSubscribedTfCount=tfs.length;macdPlannedConnections=total;renderWsDiagnostic();
