@@ -1922,6 +1922,23 @@ updateUniverseControls();
  </div>
  <div class="note">Universe qualification: Binance USDⓈ-M USDT perpetuals with 24h USD OI increase strictly above the threshold and at least $2m 24h quote volume. MACD (12,26,9) on the latest completed candle sorts each qualifying coin into bullish or bearish lists independently for each enabled timeframe. MACD does not change OI universe membership.</div>
  <div class="status" id="oiuMacdStatus">MACD 12,26,9 · waiting for first scan</div>
+ <section class="panel" id="oiuWsDiagnostic" style="margin:12px 0;padding:12px;border-color:#386b61">
+  <div class="row" style="justify-content:space-between;align-items:center">
+   <strong>BINANCE WEBSOCKET DIAGNOSTIC</strong>
+   <strong id="oiuWsState" style="color:#ffc078">STOPPED</strong>
+  </div>
+  <div class="perf-grid" style="margin-top:8px">
+   <div class="perf-metric"><span>Open connections</span><strong id="oiuWsConnections">0 / 0</strong></div>
+   <div class="perf-metric"><span>Subscribed coins</span><strong id="oiuWsCoins">0</strong></div>
+   <div class="perf-metric"><span>Timeframes / streams</span><strong id="oiuWsStreams">0 / 0</strong></div>
+   <div class="perf-metric"><span>Messages received</span><strong id="oiuWsMessages">0</strong></div>
+   <div class="perf-metric"><span>Last WebSocket message</span><strong id="oiuWsLastMessage">Never</strong></div>
+   <div class="perf-metric"><span>Last completed candle</span><strong id="oiuWsLastCandle">Never</strong></div>
+   <div class="perf-metric"><span>Reconnects</span><strong id="oiuWsReconnects">0</strong></div>
+   <div class="perf-metric"><span>One-time candle seed errors</span><strong id="oiuWsSeedErrors">0</strong></div>
+  </div>
+  <div class="note" id="oiuWsExplanation">Live MACD updates should arrive through Binance WebSocket. Historical REST is used only to initialise candle history.</div>
+ </section>
  <div class="status" style="margin-top:12px">Timeframe boxes (editable)</div>
  <div class="oiu-tf-selectors" id="oiuTfSelectors">
   <label><input type="checkbox" value="1m" checked>1m</label><label><input type="checkbox" value="3m" checked>3m</label><label><input type="checkbox" value="5m" checked>5m</label><label><input type="checkbox" value="15m" checked>15m</label><label><input type="checkbox" value="30m" checked>30m</label><label><input type="checkbox" value="1h" checked>1h</label><label><input type="checkbox" value="4h" checked>4h</label><label><input type="checkbox" value="6h" checked>6h</label>
@@ -1948,13 +1965,34 @@ updateUniverseControls();
  let running=false,busy=false,timer=null,universe=[],universeAt=0;
  const macdReadings=new Map(),macdCandles=new Map(),macdSeeded=new Set(),macdSeedInFlight=new Set();
  const macdSockets=new Map(),macdRetry=new Map();
- let macdSymbolsKey='',macdGeneration=0,macdUpdatedAt=0,macdErrors=0,macdSocketOpen=0;
+ let macdSymbolsKey='',macdGeneration=0,macdUpdatedAt=0,macdErrors=0,macdSocketOpen=0,macdLastMessageAt=0,macdLastClosedCandleAt=0,macdMessageCount=0,macdReconnectCount=0,macdPlannedConnections=0,macdSubscribedCoins=0,macdSubscribedTfCount=0;
  const fmt=n=>Number(n).toLocaleString('en-US',{maximumFractionDigits:2});
  const pct=n=>(n>=0?'+':'')+n.toFixed(2)+'%';
  const stamp=t=>new Date(t).toLocaleTimeString();
  const get=async url=>{const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw new Error('Binance HTTP '+r.status);return r.json();};
  const enabledTFs=()=>[...document.querySelectorAll('#oiuTfSelectors input:checked')].map(x=>x.value);
  const mapLimit=async(items,limit,fn)=>{let i=0;await Promise.all(Array.from({length:Math.min(limit,items.length)},async()=>{while(i<items.length){const item=items[i++];await fn(item);}}));};
+ function renderWsDiagnostic(){
+  const state=$('oiuWsState');
+  const open=macdSocketOpen,total=macdPlannedConnections;
+  let label='STOPPED',color='#ffc078';
+  if(running){
+   if(total>0&&open===total){label='CONNECTED · LIVE';color='var(--green)';}
+   else if(open>0){label='PARTIALLY CONNECTED';color='#ffc078';}
+   else if(macdSockets.size>0){label='CONNECTING / RECONNECTING';color='#ffc078';}
+   else if(macdSubscribedCoins===0){label='WAITING FOR OI UNIVERSE';color='#ffc078';}
+   else{label='WAITING FOR CONNECTION';color='#ffc078';}
+  }
+  if(state){state.textContent=label;state.style.color=color;}
+  if($('oiuWsConnections'))$('oiuWsConnections').textContent=open+' / '+total;
+  if($('oiuWsCoins'))$('oiuWsCoins').textContent=String(macdSubscribedCoins);
+  if($('oiuWsStreams'))$('oiuWsStreams').textContent=macdSubscribedTfCount+' / '+(macdSubscribedCoins*macdSubscribedTfCount);
+  if($('oiuWsMessages'))$('oiuWsMessages').textContent=String(macdMessageCount);
+  if($('oiuWsLastMessage'))$('oiuWsLastMessage').textContent=macdLastMessageAt?stamp(macdLastMessageAt):'Never';
+  if($('oiuWsLastCandle'))$('oiuWsLastCandle').textContent=macdLastClosedCandleAt?stamp(macdLastClosedCandleAt):'Never';
+  if($('oiuWsReconnects'))$('oiuWsReconnects').textContent=String(macdReconnectCount);
+  if($('oiuWsSeedErrors'))$('oiuWsSeedErrors').textContent=String(macdErrors);
+ }
  function renderBoxes(){
   const selected=new Set(enabledTFs());
   for(const tf of TFS){
@@ -1968,6 +2006,7 @@ updateUniverseControls();
   }
   const diag=$('oiuMacdStatus');
   if(diag)diag.textContent='MACD 12,26,9 · Binance WebSocket · '+macdSocketOpen+'/'+macdSockets.size+' connections · history seeded '+macdSeeded.size+' · last candle '+(macdUpdatedAt?stamp(macdUpdatedAt):'waiting')+' · '+macdErrors+' seed errors';
+  renderWsDiagnostic();
  }
  function renderUniverse(){
   $('oiuUniverseCount').textContent=universe.length+' coins';
@@ -2037,9 +2076,11 @@ updateUniverseControls();
   ws.onopen=()=>{if(macdSockets.get(index)!==ws)return;wasOpen=true;macdSocketOpen++;macdRetry.set(index,1000);renderBoxes();};
   ws.onmessage=event=>{
    if(macdSockets.get(index)!==ws)return;
+   macdMessageCount++;macdLastMessageAt=Date.now();renderWsDiagnostic();
    try{
     const payload=JSON.parse(event.data),k=payload.data&&payload.data.k;
     if(!k||k.x!==true)return;
+    macdLastClosedCandleAt=Date.now();
     const key=k.s+'|'+k.i,rows=macdCandles.get(key)||[];
     const row=[Number(k.t),Number(k.o),Number(k.h),Number(k.l),Number(k.c),Number(k.v),Number(k.T),Number(k.q),Number(k.n),Number(k.V),Number(k.Q),Number(k.B||0)];
     if(!row.every(Number.isFinite))return;
@@ -2053,6 +2094,7 @@ updateUniverseControls();
    if(macdSockets.get(index)!==ws)return;
    macdSockets.delete(index);if(wasOpen)macdSocketOpen=Math.max(0,macdSocketOpen-1);renderBoxes();
    if(!running||generation!==macdGeneration)return;
+   macdReconnectCount++;renderWsDiagnostic();
    const delay=macdRetry.get(index)||1000;macdRetry.set(index,Math.min(delay*2,30000));
    setTimeout(()=>connectMacdChunk(index,symbols,generation),delay);
   };
@@ -2068,11 +2110,13 @@ updateUniverseControls();
    await Promise.all(Array.from({length:6},async()=>{while(seedIndex<needed.length&&running&&nextGeneration===macdGeneration){const item=needed[seedIndex++];await seedMacdPair(item.symbol,item.tf,nextGeneration);}}));
    if(!running||nextGeneration!==macdGeneration)return;
    const chunkSize=25,total=Math.ceil(symbols.length/chunkSize);
+   macdSubscribedCoins=symbols.length;macdSubscribedTfCount=tfs.length;macdPlannedConnections=total;renderWsDiagnostic();
    for(let i=0;i<total;i++)connectMacdChunk(i,symbols.slice(i*chunkSize,(i+1)*chunkSize),nextGeneration);
    renderBoxes();
   }else if(!macdSockets.size&&symbols.length&&running){
-   const nextGeneration=macdGeneration,chunkSize=25;
-   for(let i=0;i<Math.ceil(symbols.length/chunkSize);i++)connectMacdChunk(i,symbols.slice(i*chunkSize,(i+1)*chunkSize),nextGeneration);
+   const nextGeneration=macdGeneration,chunkSize=25,total=Math.ceil(symbols.length/chunkSize);
+   macdSubscribedCoins=symbols.length;macdSubscribedTfCount=tfs.length;macdPlannedConnections=total;renderWsDiagnostic();
+   for(let i=0;i<total;i++)connectMacdChunk(i,symbols.slice(i*chunkSize,(i+1)*chunkSize),nextGeneration);
   }
  }
  async function scan(forceUniverse=false){
@@ -2087,9 +2131,9 @@ updateUniverseControls();
  }
  function schedule(){if(!running)return;scan(false).finally(()=>{if(running)timer=setTimeout(schedule,Math.max(30000,Number($('oiuRefresh').value)||60000));});}
  $('oiuStart').onclick=()=>{if(running)return;running=true;$('oiuStart').disabled=true;$('oiuStop').disabled=false;scan(true).finally(()=>{if(running)timer=setTimeout(schedule,Math.max(30000,Number($('oiuRefresh').value)||60000));});};
- $('oiuStop').onclick=()=>{running=false;if(timer)clearTimeout(timer);timer=null;stopMacdSockets();$('oiuStart').disabled=false;$('oiuStop').disabled=true;$('oiuStatus').textContent='Stopped · universe and box contents retained';renderBoxes();};
+ $('oiuStop').onclick=()=>{running=false;if(timer)clearTimeout(timer);timer=null;stopMacdSockets();$('oiuStart').disabled=false;$('oiuStop').disabled=true;$('oiuStatus').textContent='Stopped · universe and box contents retained';macdPlannedConnections=0;renderBoxes();};
  $('oiuScanNow').onclick=()=>scan(true);
- $('oiuClear').onclick=()=>{universe=[];universeAt=0;stopMacdSockets();macdSymbolsKey='';macdReadings.clear();macdCandles.clear();macdSeeded.clear();renderUniverse();$('oiuStatus').textContent='Boxes cleared · scan to rebuild the 24h OI universe';};
+ $('oiuClear').onclick=()=>{universe=[];universeAt=0;stopMacdSockets();macdSymbolsKey='';macdReadings.clear();macdCandles.clear();macdSeeded.clear();macdSubscribedCoins=0;macdSubscribedTfCount=0;macdPlannedConnections=0;renderUniverse();$('oiuStatus').textContent='Boxes cleared · scan to rebuild the 24h OI universe';};
  document.querySelectorAll('#oiuTfSelectors input').forEach(el=>el.addEventListener('change',()=>{macdSymbolsKey='';if(running)syncMacdFeeds();else renderBoxes();}));
  $('oiuThreshold').addEventListener('change',()=>{universeAt=0;if(running)scan(true);});
  renderUniverse();
