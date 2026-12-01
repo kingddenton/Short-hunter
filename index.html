@@ -1943,8 +1943,12 @@ updateUniverseControls();
 <script>
 (()=>{
  const $=id=>document.getElementById(id),BASE='https://fapi.binance.com';
+ const WS_BASE='wss://fstream.binance.com/market/stream?streams=';
  const TFS=['1m','3m','5m','15m','30m','1h','4h','6h'];
- let running=false,busy=false,timer=null,universe=[],universeAt=0,macdReadings=new Map(),macdUpdatedAt=0,macdErrors=0;
+ let running=false,busy=false,timer=null,universe=[],universeAt=0;
+ const macdReadings=new Map(),macdCandles=new Map(),macdSeeded=new Set(),macdSeedInFlight=new Set();
+ const macdSockets=new Map(),macdRetry=new Map();
+ let macdSymbolsKey='',macdGeneration=0,macdUpdatedAt=0,macdErrors=0,macdSocketOpen=0;
  const fmt=n=>Number(n).toLocaleString('en-US',{maximumFractionDigits:2});
  const pct=n=>(n>=0?'+':'')+n.toFixed(2)+'%';
  const stamp=t=>new Date(t).toLocaleTimeString();
@@ -1954,18 +1958,16 @@ updateUniverseControls();
  function renderBoxes(){
   const selected=new Set(enabledTFs());
   for(const tf of TFS){
-   const card=document.querySelector('.oiu-card[data-tf="'+tf+'"]');
-   if(!card)continue;
-   const readings=selected.has(tf)?universe.map(x=>({coin:x,macd:macdReadings.get(x.symbol+'|'+tf)})).filter(x=>x.macd):[];
-   const bull=readings.filter(x=>x.macd.direction==='BULLISH');
-   const bear=readings.filter(x=>x.macd.direction==='BEARISH');
+   const card=document.querySelector('.oiu-card[data-tf="'+tf+'"]');if(!card)continue;
+   const readings=selected.has(tf)?universe.map(coin=>({coin,macd:macdReadings.get(coin.symbol+'|'+tf)})).filter(x=>x.macd):[];
+   const bull=readings.filter(x=>x.macd.direction==='BULLISH'),bear=readings.filter(x=>x.macd.direction==='BEARISH');
    const pending=selected.has(tf)?universe.length-readings.length:0;
-   const rows=items=>items.length?items.map(x=>'<div class="oiu-alert"><strong>'+x.coin.symbol+'</strong><small>'+x.macd.histogram.toFixed(6)+' · OI '+pct(x.coin.change)+'</small></div>').join(''):'<div class="empty">None</div>';
+   const rows=items=>items.length?items.map(x=>'<div class="oiu-alert"><strong>'+x.coin.symbol+'</strong><small>'+x.macd.histogram.toPrecision(6)+' · OI '+pct(x.coin.change)+'</small></div>').join(''):'<div class="empty">None</div>';
    card.innerHTML='<h3>'+tf+' · MACD <span class="status">'+(bull.length+bear.length)+'</span></h3>'+
-    (selected.has(tf)?'<div class="oiu-macd-side bull"><strong>BULLISH · '+bull.length+'</strong>'+rows(bull)+'</div><div class="oiu-macd-side bear"><strong>BEARISH · '+bear.length+'</strong>'+rows(bear)+'</div>'+(pending?'<div class="empty">'+pending+' coins awaiting MACD data</div>':''):'<div class="empty">Timeframe disabled</div>');
+    (selected.has(tf)?'<div class="oiu-macd-side bull"><strong>BULLISH · '+bull.length+'</strong>'+rows(bull)+'</div><div class="oiu-macd-side bear"><strong>BEARISH · '+bear.length+'</strong>'+rows(bear)+'</div>'+(pending?'<div class="empty">'+pending+' coins awaiting MACD seed</div>':''):'<div class="empty">Timeframe disabled</div>');
   }
-  const diag=document.getElementById('oiuMacdStatus');
-  if(diag)diag.textContent='MACD 12,26,9 · latest completed candle · updated '+(macdUpdatedAt?stamp(macdUpdatedAt):'waiting')+' · '+macdErrors+' data errors';
+  const diag=$('oiuMacdStatus');
+  if(diag)diag.textContent='MACD 12,26,9 · Binance WebSocket · '+macdSocketOpen+'/'+macdSockets.size+' connections · history seeded '+macdSeeded.size+' · last candle '+(macdUpdatedAt?stamp(macdUpdatedAt):'waiting')+' · '+macdErrors+' seed errors';
  }
  function renderUniverse(){
   $('oiuUniverseCount').textContent=universe.length+' coins';
@@ -1986,8 +1988,7 @@ updateUniverseControls();
     const [live,history]=await Promise.all([get(BASE+'/fapi/v1/openInterest?symbol='+symbol),get(BASE+'/futures/data/openInterestHist?symbol='+symbol+'&period=5m&limit=500')]);
     const mark=markMap.get(symbol),qty=Number(live.openInterest),time=Math.min(Number(live.time),mark?.time||0),price=mark?.price;
     if(!(qty>0&&time>0&&price>0&&Array.isArray(history)))throw new Error('Missing OI snapshot');
-    const target=time-24*60*60*1000;
-    const samples=history.map(x=>({time:Number(x.timestamp),value:Number(x.sumOpenInterestValue)})).filter(x=>x.time>0&&x.value>0).sort((a,b)=>a.time-b.time);
+    const target=time-24*60*60*1000,samples=history.map(x=>({time:Number(x.timestamp),value:Number(x.sumOpenInterestValue)})).filter(x=>x.time>0&&x.value>0).sort((a,b)=>a.time-b.time);
     let base=null;for(const x of samples){if(x.time<=target)base=x;else break;}
     if(!base||target-base.time>10*60*1000)throw new Error('24h baseline unavailable');
     const liveValue=qty*price,change=(liveValue-base.value)/base.value*100;
@@ -1998,53 +1999,98 @@ updateUniverseControls();
   universe=hits.sort((a,b)=>b.change-a.change);universeAt=Date.now();renderUniverse();
   $('oiuStatus').textContent='OI universe updated · '+universe.length+' qualifying / '+symbols.length+' eligible · '+errors+' data errors · '+stamp(Date.now());
  }
- function emaSeries(values,period){
-  const k=2/(period+1),out=[];let value=values[0];
-  for(let i=0;i<values.length;i++){value=i===0?values[i]:values[i]*k+value*(1-k);out.push(value);}
-  return out;
+ function ema(values,period){const k=2/(period+1),out=[];let v=values[0];for(let i=0;i<values.length;i++){v=i===0?values[i]:values[i]*k+v*(1-k);out.push(v);}return out;}
+ function calculateMacd(key){
+  const rows=(macdCandles.get(key)||[]).filter(x=>Number(x[6])<Date.now());
+  if(rows.length<35)return;
+  const closes=rows.map(x=>Number(x[4])),fast=ema(closes,12),slow=ema(closes,26),line=fast.map((v,i)=>v-slow[i]),signal=ema(line,9);
+  const histogram=line[line.length-1]-signal[signal.length-1];
+  if(!Number.isFinite(histogram))return;
+  macdReadings.set(key,{histogram,direction:histogram>0?'BULLISH':histogram<0?'BEARISH':'NEUTRAL'});
+  macdUpdatedAt=Date.now();
  }
- function macdHistogram(candles){
-  const closed=candles.filter(k=>Number(k[6])<Date.now());
-  const closes=closed.map(k=>Number(k[4])).filter(Number.isFinite);
-  if(closes.length<35)throw new Error('Not enough completed candles');
-  const fast=emaSeries(closes,12),slow=emaSeries(closes,26);
-  const line=fast.map((v,i)=>v-slow[i]),signal=emaSeries(line,9);
-  return line[line.length-1]-signal[signal.length-1];
+ async function seedMacdPair(symbol,tf,generation){
+  const key=symbol+'|'+tf;if(macdSeeded.has(key)||macdSeedInFlight.has(key))return;
+  macdSeedInFlight.add(key);
+  try{
+   const response=await fetch(BASE+'/fapi/v1/klines?symbol='+encodeURIComponent(symbol)+'&interval='+tf+'&limit=100',{cache:'no-store'});
+   if(!response.ok)throw new Error('Binance HTTP '+response.status);
+   const rows=await response.json();
+   if(generation!==macdGeneration||!Array.isArray(rows)||rows.length<35)throw new Error('Insufficient seed candles');
+   const closed=rows.filter(x=>Number(x[6])<Date.now()).slice(-100);
+   if(closed.length<35)throw new Error('Insufficient completed candles');
+   macdCandles.set(key,closed);calculateMacd(key);macdSeeded.add(key);
+  }catch(e){macdErrors++;}
+  finally{macdSeedInFlight.delete(key);}
  }
- async function refreshMacd(){
-  macdReadings=new Map();macdErrors=0;
-  const tasks=universe.flatMap(coin=>enabledTFs().map(tf=>({coin,tf})));
-  let done=0,index=0;
-  await Promise.all(Array.from({length:Math.min(8,tasks.length)},async()=>{
-   while(index<tasks.length){
-    const task=tasks[index++];
-    try{
-     const candles=await get(BASE+'/fapi/v1/klines?symbol='+encodeURIComponent(task.coin.symbol)+'&interval='+task.tf+'&limit=100');
-     const histogram=macdHistogram(candles);
-     macdReadings.set(task.coin.symbol+'|'+task.tf,{histogram,direction:histogram>0?'BULLISH':histogram<0?'BEARISH':'NEUTRAL'});
-    }catch(e){macdErrors++;}
-    done++;
-    if(done%20===0)$('oiuStatus').textContent='Updating MACD readings · '+done+'/'+tasks.length;
-   }
-  }));
-  macdUpdatedAt=Date.now();renderBoxes();
+ function closeMacdSockets(){
+  for(const ws of macdSockets.values()){ws.onclose=null;ws.onerror=null;try{ws.close();}catch(e){}}
+  macdSockets.clear();macdSocketOpen=0;
+ }
+ function stopMacdSockets(){macdGeneration++;closeMacdSockets();macdRetry.clear();}
+ function connectMacdChunk(index,symbols,generation){
+  if(!running||generation!==macdGeneration||!symbols.length)return;
+  const streams=symbols.flatMap(symbol=>enabledTFs().map(tf=>symbol.toLowerCase()+'@kline_'+tf));
+  if(!streams.length)return;
+  const ws=new WebSocket(WS_BASE+streams.join('/'));let wasOpen=false;
+  macdSockets.set(index,ws);
+  ws.onopen=()=>{if(macdSockets.get(index)!==ws)return;wasOpen=true;macdSocketOpen++;macdRetry.set(index,1000);renderBoxes();};
+  ws.onmessage=event=>{
+   if(macdSockets.get(index)!==ws)return;
+   try{
+    const payload=JSON.parse(event.data),k=payload.data&&payload.data.k;
+    if(!k||k.x!==true)return;
+    const key=k.s+'|'+k.i,rows=macdCandles.get(key)||[];
+    const row=[Number(k.t),Number(k.o),Number(k.h),Number(k.l),Number(k.c),Number(k.v),Number(k.T),Number(k.q),Number(k.n),Number(k.V),Number(k.Q),Number(k.B||0)];
+    if(!row.every(Number.isFinite))return;
+    const pos=rows.findIndex(x=>Number(x[0])===row[0]);if(pos>=0)rows[pos]=row;else rows.push(row);
+    rows.sort((a,b)=>Number(a[0])-Number(b[0]));if(rows.length>120)rows.splice(0,rows.length-120);
+    macdCandles.set(key,rows);calculateMacd(key);renderBoxes();
+   }catch(e){}
+  };
+  ws.onerror=()=>{};
+  ws.onclose=()=>{
+   if(macdSockets.get(index)!==ws)return;
+   macdSockets.delete(index);if(wasOpen)macdSocketOpen=Math.max(0,macdSocketOpen-1);renderBoxes();
+   if(!running||generation!==macdGeneration)return;
+   const delay=macdRetry.get(index)||1000;macdRetry.set(index,Math.min(delay*2,30000));
+   setTimeout(()=>connectMacdChunk(index,symbols,generation),delay);
+  };
+ }
+ async function syncMacdFeeds(){
+  const generation=macdGeneration;
+  const symbols=[...new Set(universe.map(x=>x.symbol))].sort(),tfs=enabledTFs();
+  const key=symbols.join(',')+'|'+tfs.join(',');
+  if(key!==macdSymbolsKey){
+   macdSymbolsKey=key;stopMacdSockets();const nextGeneration=macdGeneration;
+   const needed=symbols.flatMap(symbol=>tfs.map(tf=>({symbol,tf}))).filter(x=>!macdSeeded.has(x.symbol+'|'+x.tf));
+   let seedIndex=0;
+   await Promise.all(Array.from({length:6},async()=>{while(seedIndex<needed.length&&running&&nextGeneration===macdGeneration){const item=needed[seedIndex++];await seedMacdPair(item.symbol,item.tf,nextGeneration);}}));
+   if(!running||nextGeneration!==macdGeneration)return;
+   const chunkSize=100,total=Math.ceil(symbols.length/chunkSize);
+   for(let i=0;i<total;i++)connectMacdChunk(i,symbols.slice(i*chunkSize,(i+1)*chunkSize),nextGeneration);
+   renderBoxes();
+  }else if(!macdSockets.size&&symbols.length&&running){
+   const nextGeneration=macdGeneration,chunkSize=100;
+   for(let i=0;i<Math.ceil(symbols.length/chunkSize);i++)connectMacdChunk(i,symbols.slice(i*chunkSize,(i+1)*chunkSize),nextGeneration);
+  }
  }
  async function scan(forceUniverse=false){
   if(busy)return;busy=true;
   try{
    await refreshUniverse(forceUniverse);
-   await refreshMacd();
-   $('oiuStatus').textContent='Updated · '+universe.length+' OI-qualified coins · MACD checked '+macdReadings.size+'/'+(universe.length*enabledTFs().length)+' timeframe readings · '+macdErrors+' MACD errors · '+stamp(Date.now());
-   if(running)$('oiuStatus').textContent+=' · monitoring';
+   if(running)await syncMacdFeeds();
+   renderBoxes();
+   $('oiuStatus').textContent='OI universe · '+universe.length+' qualified · MACD WebSocket '+macdSocketOpen+'/'+macdSockets.size+' connected · '+stamp(Date.now());
   }catch(e){$('oiuStatus').textContent='Monitor error · '+String(e&&e.message||e);}
   finally{busy=false;}
  }
  function schedule(){if(!running)return;scan(false).finally(()=>{if(running)timer=setTimeout(schedule,Math.max(30000,Number($('oiuRefresh').value)||60000));});}
  $('oiuStart').onclick=()=>{if(running)return;running=true;$('oiuStart').disabled=true;$('oiuStop').disabled=false;scan(true).finally(()=>{if(running)timer=setTimeout(schedule,Math.max(30000,Number($('oiuRefresh').value)||60000));});};
- $('oiuStop').onclick=()=>{running=false;if(timer)clearTimeout(timer);timer=null;$('oiuStart').disabled=false;$('oiuStop').disabled=true;$('oiuStatus').textContent='Stopped · universe and box contents retained';};
+ $('oiuStop').onclick=()=>{running=false;if(timer)clearTimeout(timer);timer=null;stopMacdSockets();$('oiuStart').disabled=false;$('oiuStop').disabled=true;$('oiuStatus').textContent='Stopped · universe and box contents retained';renderBoxes();};
  $('oiuScanNow').onclick=()=>scan(true);
- $('oiuClear').onclick=()=>{universe=[];universeAt=0;renderUniverse();$('oiuStatus').textContent='Boxes cleared · scan to rebuild the 24h OI universe';};
- document.querySelectorAll('#oiuTfSelectors input').forEach(el=>el.addEventListener('change',renderBoxes));
+ $('oiuClear').onclick=()=>{universe=[];universeAt=0;stopMacdSockets();macdSymbolsKey='';macdReadings.clear();macdCandles.clear();macdSeeded.clear();renderUniverse();$('oiuStatus').textContent='Boxes cleared · scan to rebuild the 24h OI universe';};
+ document.querySelectorAll('#oiuTfSelectors input').forEach(el=>el.addEventListener('change',()=>{macdSymbolsKey='';if(running)syncMacdFeeds();else renderBoxes();}));
  $('oiuThreshold').addEventListener('change',()=>{universeAt=0;if(running)scan(true);});
  renderUniverse();
 })();
