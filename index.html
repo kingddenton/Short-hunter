@@ -124,6 +124,8 @@ body .alert-entry > .alert-change.change-neutral{
 @media(max-width:900px){.oiu-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.oiu-grid{grid-template-columns:1fr 1fr}.oiu-card{padding:7px}.oiu-alert{font-size:11px}}
 
+
+.oiu-diagnostic{margin-top:18px}.oiu-diagnostic h3{font-size:15px;margin:0}.oiu-diag-summary{display:flex;gap:12px;flex-wrap:wrap;margin:8px 0;color:var(--muted);font-size:12px}.oiu-diag-table{width:100%;border-collapse:collapse;font-size:12px}.oiu-diag-table th,.oiu-diag-table td{text-align:left;padding:8px;border-top:1px solid var(--line);white-space:nowrap}.oiu-diag-table th{color:var(--muted)}.oiu-diag-tf{display:inline-block;margin:2px 4px 2px 0;padding:3px 6px;border:1px solid var(--line);border-radius:5px}.oiu-diag-tf.ok{color:var(--green);border-color:#286b56}.oiu-diag-tf.err{color:var(--red);border-color:#7d3944}
 </style>
 </head>
 <body>
@@ -1894,12 +1896,13 @@ updateUniverseControls();
  </div>
  <div class="row" style="justify-content:space-between;margin-top:18px"><h3 style="font-size:15px;margin:0">QUALIFYING 24H OI UNIVERSE</h3><span class="status" id="oiuUniverseCount">0 coins</span></div>
  <div style="overflow-x:auto"><table class="oiu-universe-table"><thead><tr><th>Coin</th><th>24h USD OI change</th><th>Live USD OI</th><th>Updated</th></tr></thead><tbody id="oiuUniverseRows"><tr><td colspan="4" class="empty">Start the monitor to build the universe.</td></tr></tbody></table></div>
+ <section class="oiu-diagnostic"><div class="row" style="justify-content:space-between"><h3>MONITORING DIAGNOSTIC · COINS & TIMEFRAMES</h3><span class="status" id="oiuDiagCount">0 monitored</span></div><div class="oiu-diag-summary" id="oiuDiagSummary">No monitoring jobs have run yet.</div><div style="overflow-x:auto"><table class="oiu-diag-table"><thead><tr><th>Coin</th><th>24h OI change</th><th>Enabled TFs</th><th>Last checked</th><th>Result</th></tr></thead><tbody id="oiuDiagRows"><tr><td colspan="5" class="empty">Start the monitor to see every coin being monitored.</td></tr></tbody></table></div></section>
 </section>
 <script>
 (()=>{
  const $=id=>document.getElementById(id),BASE='https://fapi.binance.com';
  const TFS=['1m','3m','5m','15m','30m','1h','4h','6h'];
- const alerts=new Map(),lastProcessed=new Map(),oiCache=new Map();
+ const alerts=new Map(),lastProcessed=new Map(),oiCache=new Map(),diagState=new Map();
  let running=false,busy=false,timer=null,universe=[],universeAt=0;
  const intervalMs=tf=>({ '1m':60000,'3m':180000,'5m':300000,'15m':900000,'30m':1800000,'1h':3600000,'4h':14400000,'6h':21600000 }[tf]);
  const fmt=n=>Number(n).toLocaleString('en-US',{maximumFractionDigits:2});
@@ -1917,7 +1920,16 @@ updateUniverseControls();
  }
  function renderUniverse(){
   $('oiuUniverseCount').textContent=universe.length+' coins';
+  renderDiagnostic();
   $('oiuUniverseRows').innerHTML=universe.length?universe.map(x=>'<tr><td><strong>'+x.symbol+'</strong></td><td style="color:var(--green);font-weight:800">'+pct(x.change)+'</td><td>'+fmt(x.liveValue)+'</td><td>'+stamp(x.updated)+'</td></tr>').join(''):'<tr><td colspan="4" class="empty">No coins currently above the OI threshold.</td></tr>';
+ }
+
+ function renderDiagnostic(){
+  const tfs=enabledTFs();
+  $('oiuDiagCount').textContent=universe.length+' monitored coins';
+  const total=universe.length*tfs.length,done=[...diagState.values()].filter(x=>x.status==='OK').length,errors=[...diagState.values()].filter(x=>x.status==='ERROR').length;
+  $('oiuDiagSummary').textContent='Coins in OI universe: '+universe.length+' · Enabled timeframes: '+(tfs.join(', ')||'none')+' · Coin/TF checks: '+total+' · Successful checks recorded: '+done+' · Errors: '+errors;
+  $('oiuDiagRows').innerHTML=universe.length?universe.map(coin=>{const states=tfs.map(tf=>{const x=diagState.get(coin.symbol+'|'+tf);return '<span class="oiu-diag-tf '+(x?.status==='OK'?'ok':x?.status==='ERROR'?'err':'')+'">'+tf+': '+(x?.status==='OK'?'OK':x?.status==='ERROR'?'ERROR':'PENDING')+'</span>';}).join('');const records=tfs.map(tf=>diagState.get(coin.symbol+'|'+tf)).filter(Boolean).sort((a,b)=>b.checked-a.checked),latest=records[0];return '<tr><td><strong>'+coin.symbol+'</strong></td><td style="color:var(--green);font-weight:800">'+pct(coin.change)+'</td><td>'+states+'</td><td>'+(latest?stamp(latest.checked):'Not checked')+'</td><td>'+(latest?latest.message:'Waiting')+'</td></tr>';}).join(''):'<tr><td colspan="5" class="empty">No coins currently qualify for the OI universe.</td></tr>';
  }
  function addFlip(symbol,tf,side,time,histPct){
   const key=symbol+'|'+tf+'|'+side+'|'+time;
@@ -1978,11 +1990,11 @@ updateUniverseControls();
   const jobs=[];for(const symbol of coins)for(const tf of tfs)jobs.push({symbol,tf});
   let done=0,errors=0;
   await mapLimit(jobs,8,async job=>{
-   try{const rows=await get(BASE+'/fapi/v1/klines?symbol='+job.symbol+'&interval='+job.tf+'&limit=120');processCandles(job.symbol,job.tf,rows);}
-   catch(e){errors++;}
+   try{const rows=await get(BASE+'/fapi/v1/klines?symbol='+job.symbol+'&interval='+job.tf+'&limit=120');processCandles(job.symbol,job.tf,rows);diagState.set(job.symbol+'|'+job.tf,{status:'OK',checked:Date.now(),message:'Candles received'});}
+   catch(e){errors++;diagState.set(job.symbol+'|'+job.tf,{status:'ERROR',checked:Date.now(),message:String(e&&e.message||e).slice(0,100)});}
    done++;if(done%40===0)$('oiuStatus').textContent='Monitoring MACD · '+done+'/'+jobs.length+' coin/TF checks';
   });
-  renderAlerts();
+  renderAlerts();renderDiagnostic();
   if(errors)$('oiuStatus').textContent+=' · '+errors+' candle-data errors';
  }
  async function scan(forceUniverse=false){
@@ -1996,6 +2008,7 @@ updateUniverseControls();
  $('oiuStop').onclick=()=>{running=false;if(timer)clearTimeout(timer);timer=null;$('oiuStart').disabled=false;$('oiuStop').disabled=true;$('oiuStatus').textContent='Stopped · active alerts retained';};
  $('oiuScanNow').onclick=()=>scan(true);
  $('oiuClear').onclick=()=>{alerts.clear();renderAlerts();};
+ document.querySelectorAll('#oiuTfSelectors input').forEach(el=>el.addEventListener('change',()=>{renderDiagnostic();if(running)scan(false);}));
  $('oiuCandleCount').onchange=()=>{const n=Math.max(1,Math.min(100,Math.floor(Number($('oiuCandleCount').value)||3)));$('oiuCandleCount').value=n;};
  renderAlerts();renderUniverse();
 })();
