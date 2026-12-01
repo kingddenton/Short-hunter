@@ -56,7 +56,7 @@ button.primary{background:#245cba;border-color:#3476db}button.stop{background:#5
 .alert-entry .symbol-st-bear{color:var(--red)!important}
 .alert-entry .symbol-st-neutral{color:var(--text)!important}
 .alert-dot{width:7px;height:7px;border-radius:50%;flex:0 0 7px}
-.alert-dot.kind-state{background:#7ee7b8}.alert-dot.kind-reversal{background:#83bdff}.alert-dot.kind-retest{background:#ffc078}.alert-dot.kind-near{background:#d1a5ff}
+.alert-dot.kind-state{background:#7ee7b8}.alert-dot.kind-reversal{background:#83bdff}.alert-dot.kind-retest{background:#ffc078}.alert-dot.kind-near{background:#d1a5ff}.alert-dot.kind-macd{background:#83bdff}
 .alert-details{justify-self:center;text-align:center;min-width:0;width:100%;color:var(--muted);font-variant-numeric:tabular-nums}
 .rsi-alert-value{font-size:10px;font-weight:800;font-variant-numeric:tabular-nums}.rsi-deep-green{color:#006400}.rsi-light-green{color:#90EE90}.rsi-orange{color:#FFA500}.rsi-brown{color:#8B4513}.rsi-red{color:#FF0000}
 .alert-change{justify-self:end;text-align:right;min-width:0;width:100%;font-size:8px;font-weight:750;font-variant-numeric:tabular-nums}
@@ -160,6 +160,10 @@ body .alert-entry > .alert-change.change-neutral{
   <input id="recoveryRsiThreshold" type="number" min="0" max="100" step="0.1" value="40" title="GREEN recovery watch arms below this RSI" style="width:75px;background:#0e1729;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:8px">
   <label class="status" for="redRsiThreshold">RED reversal RSI above</label>
   <input id="redRsiThreshold" type="number" min="0" max="100" step="0.1" value="75" title="RED overbought watch arms above this RSI" style="width:75px;background:#0e1729;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:8px">
+  <label class="status" for="mainMacdPriceTf">MACD flip price TF</label>
+  <select id="mainMacdPriceTf" style="width:auto;min-width:85px;background:#0e1729;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:8px"><option value="1m" selected>1m</option><option value="3m">3m</option><option value="5m">5m</option><option value="15m">15m</option><option value="30m">30m</option><option value="1h">1h</option><option value="2h">2h</option><option value="4h">4h</option><option value="6h">6h</option></select>
+  <label class="status" for="mainMacdPriceMin">Minimum absolute price move (%)</label>
+  <input id="mainMacdPriceMin" type="number" min="0" step="0.01" value="0.2" style="width:85px;background:#0e1729;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:8px">
   <label class="status" for="refreshInterval">Scan refresh</label>
   <select id="refreshInterval" style="width:auto;min-width:110px;background:#0e1729;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:8px"><option value="10000">10 seconds</option><option value="30000">30 seconds</option><option value="60000" selected>60 seconds</option><option value="0">Continuous</option></select>
   <label class="status" for="workerCount">Concurrent workers (1–20)</label>
@@ -425,6 +429,8 @@ body .alert-entry > .alert-change.change-neutral{
 const BASE='https://fapi.binance.com';
 const TFS=['1m','3m','5m','15m'];
 const EMA_TFS=['1m','3m','5m','1h'];
+const MACD_ZERO_CROSS_TFS=TFS;
+const macdZeroCrossLastProcessed=new Map();
 const EMA_ALERTS=new Map();
 const emaLastProcessed=new Map();
 const emaWatchState=new Map();
@@ -776,6 +782,11 @@ function cacheKlineEvent(k,fullMarketOnly=false){
  if(index>=0)rows[index]=row;else rows.push(row);rows.sort((a,b)=>Number(a[0])-Number(b[0]));
  if(rows.length>120)rows.splice(0,rows.length-120);candleCache.set(key,rows);candleWsFresh.set(key,Date.now());scheduleMonitoredRender();
  // Feed all eight independent RSI alert boxes directly from Binance kline WebSocket events.
+ if(running&&k.x===true&&MACD_ZERO_CROSS_TFS.includes(k.i)){
+  const closedRows=(candleCache.get(key)||[]).filter(row=>Number(row[6])<Date.now());
+  const candles=closedRows.map(row=>({openTime:Number(row[0]),closeTime:Number(row[6]),h:Number(row[2]),l:Number(row[3]),c:Number(row[4])}));
+  processMacdZeroCrossCandles(k.s,k.i,candles).catch(()=>{});
+ }
  if(running&&RSI_MONITOR_TFS.includes(k.i)){
   // LIVE mode includes the currently forming candle; CLOSED mode evaluates only completed candles.
   // The 3m/5m RSI monitor is always live, independent of the scanner's global candle mode.
@@ -797,7 +808,8 @@ function cacheKlineEvent(k,fullMarketOnly=false){
 }
 function connectCoreChunk(index,symbols){
  if(coreWsStopped||!running)return;const intervals=[...new Set([...TFS,...EMA_TFS,...RSI_MONITOR_TFS])];
- const streams=symbols.flatMap(symbol=>intervals.map(tf=>symbol.toLowerCase()+'@kline_'+tf));
+ const priceTf=$('mainMacdPriceTf')?.value||'1m';
+ const streams=symbols.flatMap(symbol=>[...new Set([...intervals,priceTf])].map(tf=>symbol.toLowerCase()+'@kline_'+tf));
  const ws=new WebSocket('wss://fstream.binance.com/market/stream?streams='+streams.join('/'));let wasOpen=false;coreWs.set(index,ws);
  ws.onopen=()=>{if(coreWs.get(index)!==ws)return;wasOpen=true;coreWsOpen++;coreWsRetry.set(index,1000);status('WebSocket connected · '+coreWsOpen+' stream groups');scheduleMonitoredRender();};
  ws.onmessage=event=>{if(coreWs.get(index)!==ws)return;try{const payload=JSON.parse(event.data);if(payload.data&&payload.data.k)cacheKlineEvent(payload.data.k)}catch(error){}};
@@ -956,6 +968,41 @@ function macdHistogramSeries(values){
  }
  return out;
 }
+async function processMacdZeroCrossCandles(symbol,tf,candles){
+ if(!MACD_ZERO_CROSS_TFS.includes(tf)||!candles||candles.length<36)return;
+ const key=symbol+'|'+tf,latest=candles.length-1,stored=macdZeroCrossLastProcessed.get(key);
+ const hist=macdHistogramSeries(candles.map(c=>c.c));
+ if(stored===undefined){macdZeroCrossLastProcessed.set(key,candles[latest].closeTime);return;}
+ for(let i=1;i<=latest;i++){
+  const eventTime=candles[i].closeTime;
+  if(eventTime<=stored)continue;
+  const before=hist[i-1],after=hist[i];
+  if(!Number.isFinite(before)||!Number.isFinite(after))continue;
+  const side=before<=0&&after>0?'bull':before>=0&&after<0?'bear':null;
+  if(!side)continue;
+  const priceTf=$('mainMacdPriceTf').value,minMove=Math.max(0,Number($('mainMacdPriceMin').value)||0);
+  let rows=(candleCache.get(symbol+'|'+priceTf)||[]).filter(row=>Number(row[6])<=eventTime);
+  if(rows.length<2){
+   try{
+    const fetched=await getJson(BASE+'/fapi/v1/klines?symbol='+encodeURIComponent(symbol)+'&interval='+priceTf+'&limit=10');
+    const old=candleCache.get(symbol+'|'+priceTf)||[],merged=new Map(old.map(row=>[Number(row[0]),row]));
+    for(const row of fetched)merged.set(Number(row[0]),row);
+    const combined=[...merged.values()].sort((a,b)=>Number(a[0])-Number(b[0])).slice(-120);
+    candleCache.set(symbol+'|'+priceTf,combined);
+    rows=combined.filter(row=>Number(row[6])<=eventTime);
+   }catch(error){continue;}
+  }
+  if(rows.length<2)continue;
+  const previous=Number(rows[rows.length-2][4]),current=Number(rows[rows.length-1][4]);
+  if(!(previous>0&&current>0))continue;
+  const priceMove=Math.abs((current-previous)/previous*100);
+  if(priceMove<minMove)continue;
+  const rsi=calculateRsiSeries(candles,14)[i];
+  addAlert(tf,side,'macd',{symbol,time:eventTime,rsi,priceMove,priceTf,macdBefore:before,macdAfter:after});
+ }
+ macdZeroCrossLastProcessed.set(key,candles[latest].closeTime);
+ draw();
+}
 function processEmaCandles(symbol,tf,candles){
  if(!EMA_TFS.includes(tf)||!candles||candles.length<36)return;
  const key=symbol+'|'+tf,latest=candles.length-1,stored=emaLastProcessed.get(key);
@@ -1077,7 +1124,7 @@ function processRsiMacdCandles(symbol,tf,candles,liveUpdate=false){
  if(!liveUpdate)rsiMacdLastProcessed.set(key,candles[latest].closeTime);
 }
 function render(){
- const filterHtml='<div class="alert-toolbar"><div class="alert-filters"><b style="font-size:16px">Show:</b><label class="alert-filter"><input type="checkbox" class="alertTypeFilter" value="state" checked> Current state</label><label class="alert-filter"><input type="checkbox" class="alertTypeFilter" value="retest" checked> Retest</label><label class="alert-filter"><input type="checkbox" class="alertTypeFilter" value="near" checked> Near-line</label><label class="alert-filter" for="alertRsiSort">Sort all alert boxes:</label><select id="alertRsiSort" style="background:#0e1729;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:7px"><option value="newest">Newest first</option><option value="high">Highest RSI first</option><option value="low">Lowest RSI first</option></select></div><div class="alert-legend"><span class="alert-legend-item"><i class="alert-legend-dot legend-state"></i>Current state</span><span class="alert-legend-item"><i class="alert-legend-dot legend-retest"></i>ST retest</span><span class="alert-legend-item"><i class="alert-legend-dot legend-near"></i>Near-line</span></div></div>';
+ const filterHtml='<div class="alert-toolbar"><div class="alert-filters"><b style="font-size:16px">Show:</b><label class="alert-filter"><input type="checkbox" class="alertTypeFilter" value="state" checked> Current state</label><label class="alert-filter"><input type="checkbox" class="alertTypeFilter" value="retest" checked> Retest</label><label class="alert-filter"><input type="checkbox" class="alertTypeFilter" value="near" checked> Near-line</label><label class="alert-filter"><input type="checkbox" class="alertTypeFilter" value="macd" checked> MACD zero-cross</label><label class="alert-filter" for="alertRsiSort">Sort all alert boxes:</label><select id="alertRsiSort" style="background:#0e1729;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:7px"><option value="newest">Newest first</option><option value="high">Highest RSI first</option><option value="low">Lowest RSI first</option></select></div><div class="alert-legend"><span class="alert-legend-item"><i class="alert-legend-dot legend-state"></i>Current state</span><span class="alert-legend-item"><i class="alert-legend-dot legend-retest"></i>ST retest</span><span class="alert-legend-item"><i class="alert-legend-dot legend-near"></i>Near-line</span></div></div>';
  $('alertFilterBar').innerHTML=filterHtml;
  const sideBox=(tf,side)=>'<section class="dashboard-alert-box tf'+tf+side+'"><h3 style="color:'+(side==='bull'?'var(--green)':'var(--red)')+'">'+tf+' '+(side==='bull'?'BULLISH':'BEARISH')+' ALERTS</h3><div class="alert-columns"><span></span><span>COIN</span><span>RSI</span><span>24H %</span><span>CC</span></div><div id="'+tf+'-'+side+'"><div class="empty">No alerts yet</div></div></section>';
  $('dashboard').innerHTML=sideBox('3m','bull')+sideBox('3m','bear')+sideBox('5m','bull')+sideBox('5m','bear')+'<section class="dashboard-alert-box monitor3-column"><h3 style="color:#83d7c0">3m RSI</h3><div id="rsi-monitor-3m"><div class="empty">No coins in range</div></div></section>'+sideBox('1m','bull')+sideBox('1m','bear')+sideBox('15m','bull')+sideBox('15m','bear')+'<section class="dashboard-alert-box monitor5-column"><h3 style="color:#83d7c0">5m RSI</h3><div id="rsi-monitor-5m"><div class="empty">No coins in range</div></div></section>';
@@ -1131,9 +1178,9 @@ function displaySidePass(alert,side){
   else list.sort((a,b)=>b.time-a.time);
   list.length=Math.min(list.length,10);
   el.innerHTML=list.length?list.map(a=>{
-   const labels={state:'CURRENT STATE',retest:'ST RETEST',near:'NEAR-LINE'};
+   const labels={state:'CURRENT STATE',retest:'ST RETEST',near:'NEAR-LINE',macd:'MACD ZERO-CROSS'};
    const rsiColor=Number.isFinite(a.rsi)?(a.rsi<=33?'rsi-deep-green':a.rsi<50?'rsi-light-green':a.rsi<=60?'rsi-orange':a.rsi<=75?'rsi-brown':'rsi-red'):'';
-   const rsi=Number.isFinite(a.rsi)?'<span class="rsi-alert-value '+rsiColor+'">'+a.rsi.toFixed(1)+'</span>':'<span class="rsi-alert-value">—</span>';
+   const rsi=a.type==='macd'&&Number.isFinite(a.priceMove)?'<span class="rsi-alert-value" style="color:#83bdff">Δ '+a.priceMove.toFixed(3)+'%</span>':(Number.isFinite(a.rsi)?'<span class="rsi-alert-value '+rsiColor+'">'+a.rsi.toFixed(1)+'</span>':'<span class="rsi-alert-value">—</span>');
    const change=Number.isFinite(a.change24h)?(a.change24h>0?'+':'')+a.change24h.toFixed(2)+'%':'—';
    const changeClass=Number.isFinite(a.change24h)?(a.change24h>0?'change-positive':a.change24h<0?'change-negative':'change-neutral'):'change-neutral';
    const st15Direction=supertrend15mDirections.get(a.symbol);
@@ -1488,6 +1535,7 @@ async function scan(){
     // The selected global mode determines which candle feeds every calculation.
     const candleRows=scanMode==='live'?raw:raw.slice(0,-1);
     const candles=candleRows.map(k=>({openTime:Number(k[0]),closeTime:Number(k[6]),h:Number(k[2]),l:Number(k[3]),c:Number(k[4])}));
+    await processMacdZeroCrossCandles(symbol,tf,candles.filter(c=>c.closeTime<Date.now()));
     // Display-only MACD histogram run length; this never participates in alert qualification.
     const histogram=macdHistogramSeries(candles.map(c=>c.c));
     const lastHist=histogram[histogram.length-1];
@@ -1668,7 +1716,7 @@ function stop(){
 }
 const SETTINGS_KEY='shortHunterSettings_v1';
 function getSettingsControls(){
- const ids=['oiGateEnabled','oiMin5m','oiMin15m','oiMin30m','oiMin1h','oiMin4h','emaEnabled_1m','emaEnabled_3m','emaEnabled_5m','emaEnabled_1h','emaTouchDistance','rsiMacdEnabled_1m','rsiMacdEnabled_3m','rsiMacdEnabled_5m','rsiMacdEnabled_1h','operationMode','universeMode','universeSize','topCount','bottomCount','minVolume','refreshInterval','workerCount','confirm15mBull','confirm15mMacd','positive24hBothSides','negative24hBothSides','macdFlipCandleLimit','monitorSoundEnabled','monitorSoundVolume','alertRsiSort','retestTolerance','retestRearm','nearLineTolerance','recoveryRsiThreshold','redRsiThreshold','reversalUniverse','normalRsi30mGate','normalRsi30mGateEnabled'];
+ const ids=['mainMacdPriceTf','mainMacdPriceMin','oiGateEnabled','oiMin5m','oiMin15m','oiMin30m','oiMin1h','oiMin4h','emaEnabled_1m','emaEnabled_3m','emaEnabled_5m','emaEnabled_1h','emaTouchDistance','rsiMacdEnabled_1m','rsiMacdEnabled_3m','rsiMacdEnabled_5m','rsiMacdEnabled_1h','operationMode','universeMode','universeSize','topCount','bottomCount','minVolume','refreshInterval','workerCount','confirm15mBull','confirm15mMacd','positive24hBothSides','negative24hBothSides','macdFlipCandleLimit','monitorSoundEnabled','monitorSoundVolume','alertRsiSort','retestTolerance','retestRearm','nearLineTolerance','recoveryRsiThreshold','redRsiThreshold','reversalUniverse','normalRsi30mGate','normalRsi30mGateEnabled'];
  for(const tf of RSI_MONITOR_TFS)ids.push('rsiMonitorMin_'+tf);
  for(const tf of TFS){
   ids.push('rsiBullEnabled_'+tf,'rsiBullMin_'+tf,'rsiBullMax_'+tf);
@@ -1725,6 +1773,8 @@ $('recoveryRsiThreshold').onchange=saveSettings;
 $('redRsiThreshold').onchange=saveSettings;
 $('normalRsi30mGate').onchange=saveSettings;
 $('reversalUniverse').addEventListener('change',()=>{saveSettings();refreshReversalUniverseSelection();});
+$('mainMacdPriceTf').onchange=()=>{saveSettings();if(running)updateCoreMarketStream(monitoredUniverse.map(x=>x.symbol));};
+$('mainMacdPriceMin').onchange=saveSettings;
 $('emaTouchDistance').onchange=saveSettings;
 $('confirm15mBull').onchange=saveSettings;
 $('confirm15mMacd').onchange=saveSettings;
@@ -1739,7 +1789,7 @@ $('modeBtn').onclick=()=>{operationMode=operationMode==='closed'?'live':'closed'
 $('startBtn').onclick=start;
 $('stopBtn').onclick=stop;
 $('scanBtn').onclick=scan;
-$('clearBtn').onclick=()=>{EMA_ALERTS.clear();emaWatchState.clear();EMA_TOUCH_ALERTS.clear();emaTouchArmed.clear();RSI_MACD_ALERTS.clear();macdFlipEntries.clear();macdFlipLastProcessed.clear();alertFeed.clear();for(const tf of TFS)currentStates[tf]={bull:new Map(),bear:new Map()};draw();renderEmaAlerts();renderEmaTouchAlerts();renderRsiMacdAlerts();status('All dashboard alerts cleared');};
+$('clearBtn').onclick=()=>{EMA_ALERTS.clear();emaWatchState.clear();EMA_TOUCH_ALERTS.clear();emaTouchArmed.clear();RSI_MACD_ALERTS.clear();macdFlipEntries.clear();macdFlipLastProcessed.clear();macdZeroCrossLastProcessed.clear();alertFeed.clear();for(const tf of TFS)currentStates[tf]={bull:new Map(),bear:new Map()};draw();renderEmaAlerts();renderEmaTouchAlerts();renderRsiMacdAlerts();status('All dashboard alerts cleared');};
 render();
 renderPerformance();
 renderEmaTouchAlerts();
