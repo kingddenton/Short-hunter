@@ -1918,6 +1918,7 @@ updateUniverseControls();
  <div class="oiu-controls">
   <label class="status" for="oiuThreshold">24h USD OI increase above (%)</label><input id="oiuThreshold" type="number" min="0" step="0.1" value="5">
   <label class="status" for="oiuMacdCandleLimit">MACD flip candle limit</label><input id="oiuMacdCandleLimit" type="number" min="1" max="100" step="1" value="5" style="width:70px">
+  <label class="status" for="oiuPriceChangeLimit">1m price change minimum (%) · symmetrical</label><input id="oiuPriceChangeLimit" type="number" min="0" max="20" step="0.1" value="0.2" style="width:78px">
   <label class="status" for="oiuRefresh">Refresh</label><select id="oiuRefresh"><option value="30000">30 seconds</option><option value="60000" selected>60 seconds</option><option value="120000">2 minutes</option><option value="300000">5 minutes</option></select>
   <button class="primary" type="button" id="oiuStart">Start</button><button class="stop" type="button" id="oiuStop" disabled>Stop</button><button type="button" id="oiuScanNow">Scan now</button><button type="button" id="oiuClear">Clear boxes</button>
  </div>
@@ -1994,15 +1995,24 @@ updateUniverseControls();
   if($('oiuWsReconnects'))$('oiuWsReconnects').textContent=String(macdReconnectCount);
   if($('oiuWsSeedErrors'))$('oiuWsSeedErrors').textContent=String(macdErrors);
  }
+ function oneMinutePriceChange(symbol){
+  const rows=(macdCandles.get(symbol+'|1m')||[]).filter(x=>Number(x[6])<Date.now()).sort((a,b)=>Number(a[0])-Number(b[0]));
+  if(rows.length<2)return null;
+  const previous=Number(rows[rows.length-2][4]),latest=Number(rows[rows.length-1][4]);
+  return previous>0&&latest>0?(latest-previous)/previous*100:null;
+ }
  function renderBoxes(){
   const selected=new Set(enabledTFs());
+  const candleLimit=Math.max(1,Math.min(100,Math.floor(Number($('oiuMacdCandleLimit')?.value)||5)));
+  const priceLimit=Math.max(0,Math.min(20,Number($('oiuPriceChangeLimit')?.value)||0));
   for(const tf of TFS){
    const card=document.querySelector('.oiu-card[data-tf="'+tf+'"]');if(!card)continue;
-   const candleLimit=Math.max(1,Math.min(100,Math.floor(Number($('oiuMacdCandleLimit')?.value)||5)));
-   const readings=selected.has(tf)?universe.map(coin=>({coin,macd:macdReadings.get(coin.symbol+'|'+tf)})).filter(x=>x.macd&&x.macd.direction!=='NEUTRAL'&&x.macd.candleCount>=1&&x.macd.candleCount<=candleLimit):[];
+   const candidates=selected.has(tf)?universe.map(coin=>({coin,macd:macdReadings.get(coin.symbol+'|'+tf),priceChange:oneMinutePriceChange(coin.symbol)})).filter(x=>x.macd&&x.macd.direction!=='NEUTRAL'&&x.macd.candleCount>=1&&x.macd.candleCount<=candleLimit):[];
+   // Post-qualification filter: bullish needs +threshold; bearish needs -threshold.
+   const readings=candidates.filter(x=>x.priceChange!==null&&(x.macd.direction==='BULLISH'?x.priceChange>=priceLimit:x.priceChange<=-priceLimit));
    const bull=readings.filter(x=>x.macd.direction==='BULLISH'),bear=readings.filter(x=>x.macd.direction==='BEARISH');
-   const pending=selected.has(tf)?universe.length-readings.length:0;
-   const rows=items=>items.length?items.map(x=>'<div class="oiu-alert"><strong>'+x.coin.symbol+'</strong><small>'+x.macd.candleCount+' candles · OI '+pct(x.coin.change)+'</small></div>').join(''):'<div class="empty">None</div>';
+   const pending=selected.has(tf)?universe.filter(coin=>!macdReadings.has(coin.symbol+'|'+tf)).length:0;
+   const rows=items=>items.length?items.map(x=>'<div class="oiu-alert"><strong>'+x.coin.symbol+'</strong><small>'+x.macd.candleCount+' candles · 1m '+pct(x.priceChange)+' · OI '+pct(x.coin.change)+'</small></div>').join(''):'<div class="empty">None</div>';
    card.innerHTML='<h3>'+tf+' · MACD <span class="status">'+(bull.length+bear.length)+'</span></h3>'+
     (selected.has(tf)?'<div class="oiu-macd-side bull"><strong>BULLISH · '+bull.length+'</strong>'+rows(bull)+'</div><div class="oiu-macd-side bear"><strong>BEARISH · '+bear.length+'</strong>'+rows(bear)+'</div>'+(pending?'<div class="empty">'+pending+' coins awaiting MACD seed</div>':''):'<div class="empty">Timeframe disabled</div>');
   }
@@ -2085,7 +2095,7 @@ updateUniverseControls();
  function stopMacdSockets(){macdGeneration++;closeMacdSockets();macdRetry.clear();}
  function connectMacdChunk(index,symbols,generation){
   if(!running||generation!==macdGeneration||!symbols.length)return;
-  const streams=symbols.flatMap(symbol=>enabledTFs().map(tf=>symbol.toLowerCase()+'@kline_'+tf));
+  const streams=symbols.flatMap(symbol=>[...new Set(['1m',...enabledTFs()])].map(tf=>symbol.toLowerCase()+'@kline_'+tf));
   if(!streams.length)return;
   const ws=new WebSocket(WS_BASE+streams.join('/'));let wasOpen=false;
   macdSockets.set(index,ws);
@@ -2116,7 +2126,7 @@ updateUniverseControls();
   };
  }
  async function syncMacdFeeds(){
-  const symbols=[...new Set(universe.map(x=>x.symbol))].sort(),tfs=enabledTFs();
+  const symbols=[...new Set(universe.map(x=>x.symbol))].sort(),tfs=[...new Set(['1m',...enabledTFs()])];
   const key=symbols.join(',')+'|'+tfs.join(',');
   if(key!==macdSymbolsKey){
    macdSymbolsKey=key;stopMacdSockets();
@@ -2153,6 +2163,7 @@ updateUniverseControls();
  document.querySelectorAll('#oiuTfSelectors input').forEach(el=>el.addEventListener('change',()=>{macdSymbolsKey='';if(running)syncMacdFeeds();else renderBoxes();}));
  $('oiuThreshold').addEventListener('change',()=>{universeAt=0;if(running)scan(true);});
  $('oiuMacdCandleLimit').addEventListener('input',()=>renderBoxes());
+ $('oiuPriceChangeLimit').addEventListener('input',()=>renderBoxes());
  renderUniverse();
 })();
 </script>
