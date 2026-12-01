@@ -2067,11 +2067,11 @@ updateUniverseControls();
    let seedIndex=0;
    await Promise.all(Array.from({length:6},async()=>{while(seedIndex<needed.length&&running&&nextGeneration===macdGeneration){const item=needed[seedIndex++];await seedMacdPair(item.symbol,item.tf,nextGeneration);}}));
    if(!running||nextGeneration!==macdGeneration)return;
-   const chunkSize=100,total=Math.ceil(symbols.length/chunkSize);
+   const chunkSize=25,total=Math.ceil(symbols.length/chunkSize);
    for(let i=0;i<total;i++)connectMacdChunk(i,symbols.slice(i*chunkSize,(i+1)*chunkSize),nextGeneration);
    renderBoxes();
   }else if(!macdSockets.size&&symbols.length&&running){
-   const nextGeneration=macdGeneration,chunkSize=100;
+   const nextGeneration=macdGeneration,chunkSize=25;
    for(let i=0;i<Math.ceil(symbols.length/chunkSize);i++)connectMacdChunk(i,symbols.slice(i*chunkSize,(i+1)*chunkSize),nextGeneration);
   }
  }
