@@ -1746,7 +1746,7 @@ updateUniverseControls();
   </select>
   <label class="status" for="oiSurgeThreshold">USD OI change above (%)</label>
   <input id="oiSurgeThreshold" type="number" min="0" step="0.1" value="10" style="width:85px;background:#0b1020;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:8px">
-  <button class="primary" id="oiSurgeScanBtn">Scan OI now</button>
+  <button type="button" class="primary" id="oiSurgeScanBtn">Scan OI now</button>
  </div>
  <div class="note">Trigger uses USD-denominated OI value change, the closest basis for comparing with CoinGlass. Both USD OI change and contract-quantity change are displayed. Full eligible market uses the existing minimum 24H quote-volume setting.</div>
  <div style="overflow-x:auto">
@@ -1764,7 +1764,7 @@ updateUniverseControls();
  const pct=n=>(n>=0?'+':'')+n.toFixed(2)+'%';
  async function get(url){const r=await fetch(url);if(!r.ok)throw new Error('Binance HTTP '+r.status);return r.json();}
  async function scan(){
-  if(busy)return;busy=true;$('oiSurgeScanBtn').disabled=true;
+  if(busy)return;busy=true;$('oiSurgeScanBtn').disabled=true;$('oiSurgeStatus').textContent='Starting OI scan…';
   const period=$('oiSurgeWindow').value,threshold=Math.max(0,Number($('oiSurgeThreshold').value)||0);
   $('oiSurgeStatus').textContent='Loading full eligible market…';
   $('oiSurgeRows').innerHTML='<tr><td colspan="5" class="empty">Scanning Binance OI history…</td></tr>';
@@ -1800,7 +1800,7 @@ updateUniverseControls();
   }catch(e){$('oiSurgeStatus').textContent='Scan failed: '+String(e.message||e);$('oiSurgeRows').innerHTML='<tr><td colspan="5" class="empty">Could not retrieve OI data. Try again.</td></tr>';}
   finally{busy=false;$('oiSurgeScanBtn').disabled=false;}
  }
- $('oiSurgeScanBtn').addEventListener('click',scan);
+ const scanButton=$('oiSurgeScanBtn');if(scanButton){scanButton.type='button';scanButton.addEventListener('click',()=>{scan().catch(error=>{$('oiSurgeStatus').textContent='Scan error: '+String(error&&error.message||error);busy=false;scanButton.disabled=false;});});}else{const status=$('oiSurgeStatus');if(status)status.textContent='OI scanner error: scan button not found';}
 })();
 </script>
 </body>
