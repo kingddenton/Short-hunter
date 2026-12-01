@@ -1938,6 +1938,7 @@ updateUniverseControls();
   $('oiuDiagRows').innerHTML=universe.length?universe.map(coin=>{const states=tfs.map(tf=>{const x=diagState.get(coin.symbol+'|'+tf);return '<span class="oiu-diag-tf '+(x?.status==='OK'?'ok':x?.status==='ERROR'?'err':'')+'">'+tf+': '+(x?.status==='OK'?'OK':x?.status==='ERROR'?'ERROR':'PENDING')+'</span>';}).join('');const records=tfs.map(tf=>diagState.get(coin.symbol+'|'+tf)).filter(Boolean).sort((a,b)=>b.checked-a.checked),latest=records[0],decisions=tfs.map(tf=>{const d=alertDecision.get(coin.symbol+'|'+tf);return d?'<span class="oiu-diag-tf '+(d.accepted?'ok':'err')+'">'+tf+': '+d.message+'</span>':'<span class="oiu-diag-tf">'+tf+': Awaiting MACD flip</span>';}).join('');return '<tr><td><strong>'+coin.symbol+'</strong></td><td style="color:var(--green);font-weight:800">'+pct(coin.change)+'</td><td>'+states+'</td><td>'+(latest?stamp(latest.checked):'Not checked')+'</td><td>'+(latest?latest.message:'Waiting')+'</td><td>'+decisions+'</td></tr>';}).join(''):'<tr><td colspan="6" class="empty">No coins currently qualify for the OI universe.</td></tr>';
  }
  function monitoredTFs(){return [...new Set([...enabledTFs(),$('oiuPriceTf').value])];}
+ function isMacdTF(tf){return enabledTFs().includes(tf);}
  function getAbsolutePriceChange(symbol){
   const tf=$('oiuPriceTf').value,rows=candleHistory.get(symbol+'|'+tf)||[];
   if(rows.length<2)return null;
@@ -2003,7 +2004,7 @@ updateUniverseControls();
    let ws,entry={ws:null,retryTimer:null,jobs};try{ws=new WebSocket(WS_BASE+streams.join('/'));entry.ws=ws;}catch(e){scheduleReconnect();return;}
    wsGroups.set(id,entry);
    ws.onopen=()=>{if(wsGroups.get(id)!==entry)return;wsRetry.set(id,1000);for(const j of jobs){const d=diagState.get(j.symbol+'|'+j.tf)||{};diagState.set(j.symbol+'|'+j.tf,{...d,status:'OK',checked:Date.now(),message:'WebSocket connected · awaiting closed candle'});}renderDiagnostic();};
-   ws.onmessage=event=>{if(wsGroups.get(id)!==entry)return;try{const payload=JSON.parse(event.data),k=payload.data&&payload.data.k;if(!k||!k.x)return;const symbol=k.s,tf=k.i,key=symbol+'|'+tf,history=candleHistory.get(key)||[];const candle={time:Number(k.T),close:Number(k.c)};if(history.length&&history[history.length-1].time===candle.time)history[history.length-1]=candle;else history.push(candle);candleHistory.set(key,history.slice(-120));processSeries(symbol,tf,candleHistory.get(key));diagState.set(key,{status:'OK',checked:Date.now(),message:'WebSocket candle closed'});renderAlerts();renderDiagnostic();}catch(e){}}
+   ws.onmessage=event=>{if(wsGroups.get(id)!==entry)return;try{const payload=JSON.parse(event.data),k=payload.data&&payload.data.k;if(!k||!k.x)return;const symbol=k.s,tf=k.i,key=symbol+'|'+tf,history=candleHistory.get(key)||[];const candle={time:Number(k.T),close:Number(k.c)};if(history.length&&history[history.length-1].time===candle.time)history[history.length-1]=candle;else history.push(candle);candleHistory.set(key,history.slice(-120));if(isMacdTF(tf))processSeries(symbol,tf,candleHistory.get(key));diagState.set(key,{status:'OK',checked:Date.now(),message:'WebSocket candle closed'});renderAlerts();renderDiagnostic();}catch(e){}}
    ws.onerror=()=>{try{ws.close();}catch(e){}};
    ws.onclose=()=>{if(wsGroups.get(id)!==entry)return;wsGroups.delete(id);for(const j of jobs){const d=diagState.get(j.symbol+'|'+j.tf)||{};diagState.set(j.symbol+'|'+j.tf,{...d,status:'ERROR',checked:Date.now(),message:'WebSocket disconnected · reconnecting'});}renderDiagnostic();scheduleReconnect();};
    function scheduleReconnect(){if(wsStopped||!running)return;const wait=wsRetry.get(id)||1000;wsRetry.set(id,Math.min(wait*2,30000));entry.retryTimer=setTimeout(async()=>{if(wsStopped||!running)return;await seedJobs(jobs,true);connect();},wait);}
@@ -2011,14 +2012,14 @@ updateUniverseControls();
   if(delay)setTimeout(connect,delay);else connect();
  }
  async function syncOiSockets(){
-  const tfs=enabledTFs(),jobs=[];for(const coin of universe)for(const tf of tfs)jobs.push({symbol:coin.symbol,tf});
+  const tfs=monitoredTFs(),jobs=[];for(const coin of universe)for(const tf of tfs)jobs.push({symbol:coin.symbol,tf});
   const signature=jobs.map(j=>j.symbol+'|'+j.tf).sort().join(',');
   if(signature===wsSignature&&wsGroups.size)return;
   stopOiSockets();wsStopped=false;wsSignature=signature;
   if(!jobs.length){renderDiagnostic();return;}
   const chunks=[];for(let i=0;i<jobs.length;i+=WS_CHUNK)chunks.push(jobs.slice(i,i+WS_CHUNK));
   for(let i=0;i<chunks.length;i++)connectOiGroup(i,chunks[i],i*150);
-  $('oiuStatus').textContent='MACD WebSocket connected · '+jobs.length+' coin/timeframe streams';
+  $('oiuStatus').textContent='WebSocket active · '+jobs.length+' coin/timeframe streams';
  }
  async function refreshUniverse(force=false){
   if(!force&&Date.now()-universeAt<5*60*1000)return;
