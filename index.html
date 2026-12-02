@@ -1840,30 +1840,6 @@ updateUniverseControls();
 (()=>{
  const $=id=>document.getElementById(id),base='https://fapi.binance.com';
  let busy=false;
- const volumeThreshold=()=>Math.max(0,Number($('oiuVolChangeMin')?.value)||0);
- const volumeDelta=symbol=>{const x=volumeCandles.get(symbol);return x&&Number.isFinite(x.currentQ)&&Number.isFinite(x.previousQ)?x.currentQ-x.previousQ:null;};
- function closeVolumeSockets(){for(const ws of volumeSockets.values()){ws.onclose=null;try{ws.close();}catch(e){}}volumeSockets.clear();volumeSocketOpen=0;}
- function stopVolumeFeeds(){volumeGeneration++;closeVolumeSockets();volumeRetry.clear();volumeSymbolsKey='';volumeCandles.clear();volumeSeeded.clear();}
- function connectVolumeChunk(index,symbols,generation){
-  if(!running||generation!==volumeGeneration||!symbols.length)return;
-  const streams=symbols.map(s=>s.toLowerCase()+'@kline_15m');
-  const ws=new WebSocket(WS_BASE+streams.join('/'));let wasOpen=false;volumeSockets.set(index,ws);
-  ws.onopen=()=>{if(volumeSockets.get(index)!==ws)return;wasOpen=true;volumeSocketOpen++;};
-  ws.onmessage=event=>{if(volumeSockets.get(index)!==ws)return;try{const p=JSON.parse(event.data),k=p.data&&p.data.k;if(!k||k.i!=='15m')return;const symbol=k.s,start=Number(k.t),q=Number(k.Q);if(!Number.isFinite(q))return;const old=volumeCandles.get(symbol);if(!old||start>old.start){const prev=old?old.currentQ:null;volumeCandles.set(symbol,{previousQ:Number.isFinite(prev)?prev:null,currentQ:q,start,updated:Date.now()});}else if(start===old.start){old.currentQ=q;old.updated=Date.now();}}catch(e){}};
-  ws.onerror=()=>{};
-  ws.onclose=()=>{if(volumeSockets.get(index)!==ws)return;volumeSockets.delete(index);if(wasOpen)volumeSocketOpen=Math.max(0,volumeSocketOpen-1);if(!running||generation!==volumeGeneration)return;const delay=volumeRetry.get(index)||1000;volumeRetry.set(index,Math.min(delay*2,30000));setTimeout(()=>connectVolumeChunk(index,symbols,generation),delay);};
- }
- async function seedVolumePair(symbol,generation){
-  if(volumeSeeded.has(symbol))return;
-  try{const rows=await get(BASE+'/fapi/v1/klines?symbol='+encodeURIComponent(symbol)+'&interval=15m&limit=2');if(generation!==volumeGeneration||!Array.isArray(rows)||rows.length<2)return;const prev=rows[rows.length-2],cur=rows[rows.length-1];volumeCandles.set(symbol,{previousQ:Number(prev[7]),currentQ:Number(cur[7]),start:Number(cur[0]),updated:Date.now()});volumeSeeded.add(symbol);}
-  catch(e){volumeSeedErrors++;}
- }
- async function syncVolumeFeeds(symbols){
-  const key=symbols.join(',');
-  if(key!==volumeSymbolsKey){volumeSymbolsKey=key;closeVolumeSockets();volumeRetry.clear();volumeGeneration++;const generation=volumeGeneration;const chunk=25,total=Math.ceil(symbols.length/chunk);for(let i=0;i<total;i++)connectVolumeChunk(i,symbols.slice(i*chunk,(i+1)*chunk),generation);}
-  const generation=volumeGeneration,missing=symbols.filter(s=>!volumeSeeded.has(s));let ix=0;
-  await Promise.all(Array.from({length:10},async()=>{while(ix<missing.length&&generation===volumeGeneration){const s=missing[ix++];await seedVolumePair(s,generation);}}));
- }
  const fmt=n=>Number(n).toLocaleString('en-US',{maximumFractionDigits:2});
  const pct=n=>(n>=0?'+':'')+n.toFixed(2)+'%';
  const stamp=t=>new Date(t).toLocaleString();
