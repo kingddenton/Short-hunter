@@ -1922,27 +1922,27 @@ updateUniverseControls();
   <label class="status" for="oiuThreshold">24h USD OI increase above (%)</label><input id="oiuThreshold" type="number" min="0" step="0.1" value="5"><label class="status" for="oiuVolChangeMin">15m quote-volume increase minimum (USDT)</label><input id="oiuVolChangeMin" type="number" min="0" step="10000" value="500000" style="width:115px">
   <label class="status" for="oiuMacdCandleLimit">MACD flip candle limit</label><input id="oiuMacdCandleLimit" type="number" min="1" max="100" step="1" value="5" style="width:70px">
   <label class="status" for="oiuPriceChangeLimit">1m price change minimum (%) · symmetrical</label><input id="oiuPriceChangeLimit" type="number" min="0" max="20" step="0.1" value="0.2" style="width:78px">
-  <label class="status" for="oiuRefresh">Refresh</label><select id="oiuRefresh"><option value="30000">30 seconds</option><option value="60000" selected>60 seconds</option><option value="120000">2 minutes</option><option value="300000">5 minutes</option></select>
+  <label class="status" for="oiuRefresh">Refresh</label><select id="oiuRefresh"><option value="30000" selected>30 seconds</option><option value="60000">60 seconds</option><option value="120000">2 minutes</option><option value="300000">5 minutes</option></select>
   <button class="primary" type="button" id="oiuStart">Start</button><button class="stop" type="button" id="oiuStop" disabled>Stop</button><button type="button" id="oiuScanNow">Scan now</button><button type="button" id="oiuClear">Clear boxes</button><button type="button" id="oiuSaveSettings">Save settings</button>
  </div>
  <div class="note">Pre-qualification: rolling 15m quote volume is calculated from the latest 15 one-minute quote-volume buckets, seeded from Binance klines and updated live with aggTrade WebSocket data. The editable threshold defaults to $500,000; it does not wait for a 15m candle to close. Then qualify Binance USDⓈ-M USDT perpetuals with 24h USD OI increase strictly above the threshold and at least $2m 24h quote volume. MACD (12,26,9) on the latest completed candle sorts each qualifying coin into bullish or bearish lists independently for each enabled timeframe. A coin appears from candle 1 of a new MACD flip and remains through the editable candle limit; it is removed when its count exceeds that limit. A new flip starts a fresh count. MACD does not change OI universe membership.</div>
  <div class="status" id="oiuMacdStatus">REST MACD 12,26,9 · waiting for first scan</div>
  <section class="panel" id="oiuWsDiagnostic" style="margin:12px 0;padding:12px;border-color:#386b61">
   <div class="row" style="justify-content:space-between;align-items:center">
-   <strong>BINANCE REST SCAN DIAGNOSTIC</strong>
+   <strong>BINANCE WEBSOCKET DIAGNOSTIC</strong>
    <strong id="oiuWsState" style="color:#ffc078">STOPPED</strong>
   </div>
   <div class="perf-grid" style="margin-top:8px">
-   <div class="perf-metric"><span>WebSocket connections</span><strong id="oiuWsConnections">0 / 0</strong></div>
-   <div class="perf-metric"><span>Coins in MACD scan</span><strong id="oiuWsCoins">0</strong></div>
-   <div class="perf-metric"><span>MACD REST requests</span><strong id="oiuWsStreams">0 / 0</strong></div>
-   <div class="perf-metric"><span>REST scan completed</span><strong id="oiuWsMessages">0</strong></div>
-   <div class="perf-metric"><span>Last REST scan</span><strong id="oiuWsLastMessage">Never</strong></div>
+   <div class="perf-metric"><span>Open connections</span><strong id="oiuWsConnections">0 / 0</strong></div>
+   <div class="perf-metric"><span>Subscribed coins</span><strong id="oiuWsCoins">0</strong></div>
+   <div class="perf-metric"><span>Timeframes / streams</span><strong id="oiuWsStreams">0 / 0</strong></div>
+   <div class="perf-metric"><span>Messages received</span><strong id="oiuWsMessages">0</strong></div>
+   <div class="perf-metric"><span>Last WebSocket message</span><strong id="oiuWsLastMessage">Never</strong></div>
    <div class="perf-metric"><span>Last completed candle</span><strong id="oiuWsLastCandle">Never</strong></div>
-   <div class="perf-metric"><span>WebSocket reconnects</span><strong id="oiuWsReconnects">0</strong></div>
-   <div class="perf-metric"><span>REST candle errors</span><strong id="oiuWsSeedErrors">0</strong></div>
+   <div class="perf-metric"><span>Reconnects</span><strong id="oiuWsReconnects">0</strong></div>
+   <div class="perf-metric"><span>One-time candle seed errors</span><strong id="oiuWsSeedErrors">0</strong></div>
   </div>
-  <div class="note" id="oiuWsExplanation">REST-only mode: rolling 15m quote volume and MACD candles are refreshed through Binance REST with 20 concurrent workers. No WebSocket connection is required.</div>
+  <div class="note" id="oiuWsExplanation">MACD remains on the live Binance WebSocket. Only rolling 15m quote-volume qualification is fetched through REST using 20 concurrent workers.</div>
  </section>
  <div class="status" style="margin-top:12px">Timeframe boxes (editable)</div>
  <div class="oiu-tf-selectors" id="oiuTfSelectors">
@@ -2069,15 +2069,23 @@ updateUniverseControls();
  const mapLimit=async(items,limit,fn)=>{let i=0;await Promise.all(Array.from({length:Math.min(limit,items.length)},async()=>{while(i<items.length){const item=items[i++];await fn(item);}}));};
  function renderWsDiagnostic(){
   const state=$('oiuWsState');
-  const label=running?'REST MODE · ACTIVE':'STOPPED',color=running?'var(--green)':'#ffc078';
+  const open=macdSocketOpen,total=macdPlannedConnections;
+  let label='STOPPED',color='#ffc078';
+  if(running){
+   if(total>0&&open===total){label='CONNECTED · LIVE';color='var(--green)';}
+   else if(open>0){label='PARTIALLY CONNECTED';color='#ffc078';}
+   else if(macdSockets.size>0){label='CONNECTING / RECONNECTING';color='#ffc078';}
+   else if(macdSubscribedCoins===0){label='WAITING FOR OI UNIVERSE';color='#ffc078';}
+   else{label='WAITING FOR CONNECTION';color='#ffc078';}
+  }
   if(state){state.textContent=label;state.style.color=color;}
-  if($('oiuWsConnections'))$('oiuWsConnections').textContent='Not used';
+  if($('oiuWsConnections'))$('oiuWsConnections').textContent=open+' / '+total;
   if($('oiuWsCoins'))$('oiuWsCoins').textContent=String(macdSubscribedCoins);
-  if($('oiuWsStreams'))$('oiuWsStreams').textContent=String(macdSubscribedCoins*macdSubscribedTfCount);
-  if($('oiuWsMessages'))$('oiuWsMessages').textContent=String(macdLastMessageAt?1:0);
-  if($('oiuWsLastMessage'))$('oiuWsLastMessage').textContent=macdLastMessageAt?stamp(macdLastMessageAt):'Awaiting REST scan';
-  if($('oiuWsLastCandle'))$('oiuWsLastCandle').textContent=macdLastClosedCandleAt?stamp(macdLastClosedCandleAt):'Awaiting REST scan';
-  if($('oiuWsReconnects'))$('oiuWsReconnects').textContent='Not used';
+  if($('oiuWsStreams'))$('oiuWsStreams').textContent=macdSubscribedTfCount+' / '+(macdSubscribedCoins*macdSubscribedTfCount);
+  if($('oiuWsMessages'))$('oiuWsMessages').textContent=String(macdMessageCount);
+  if($('oiuWsLastMessage'))$('oiuWsLastMessage').textContent=macdLastMessageAt?stamp(macdLastMessageAt):'Never';
+  if($('oiuWsLastCandle'))$('oiuWsLastCandle').textContent=macdLastClosedCandleAt?stamp(macdLastClosedCandleAt):'Never';
+  if($('oiuWsReconnects'))$('oiuWsReconnects').textContent=String(macdReconnectCount);
   if($('oiuWsSeedErrors'))$('oiuWsSeedErrors').textContent=String(macdErrors);
  }
  function oneMinutePriceChange(symbol){
@@ -2234,28 +2242,24 @@ updateUniverseControls();
   };
  }
  async function syncMacdFeeds(){
-  // REST-only MACD refresh: fetch completed candle history for every qualified
-  // coin/timeframe using a shared 20-worker pool. No WebSocket is opened.
   const symbols=[...new Set(universe.map(x=>x.symbol))].sort(),tfs=[...new Set(['1m',...enabledTFs(),...RED_MACD_TFS])];
-  macdSymbolsKey=symbols.join(',')+'|'+tfs.join(',');
-  stopMacdSockets();macdSubscribedCoins=symbols.length;macdSubscribedTfCount=tfs.length;macdPlannedConnections=0;
-  macdMessageCount=0;renderWsDiagnostic();
-  const jobs=symbols.flatMap(symbol=>tfs.map(tf=>({symbol,tf})));let done=0,errors=0;
-  $('oiuMacdStatus').textContent='REST MACD scan · 0/'+jobs.length+' streams · 20 workers';
-  await mapLimit(jobs,20,async item=>{
-   const key=item.symbol+'|'+item.tf;
-   try{
-    const rows=await get(BASE+'/fapi/v1/klines?symbol='+encodeURIComponent(item.symbol)+'&interval='+item.tf+'&limit=100');
-    if(!Array.isArray(rows)||rows.length<35)throw new Error('Insufficient candles');
-    const closed=rows.filter(row=>Number(row[6])<Date.now()).slice(-100);
-    if(closed.length<35)throw new Error('Insufficient completed candles');
-    macdCandles.set(key,closed);calculateMacd(key);macdSeeded.add(key);
-    macdLastClosedCandleAt=Date.now();
-   }catch(e){errors++;}
-   done++;
-   if(done%10===0||done===jobs.length)$('oiuMacdStatus').textContent='REST MACD scan · '+done+'/'+jobs.length+' · '+errors+' errors · 20 workers';
-  });
-  macdLastMessageAt=Date.now();renderWsDiagnostic();renderBoxes();
+  const key=symbols.join(',')+'|'+tfs.join(',');
+  if(key!==macdSymbolsKey){
+   macdSymbolsKey=key;stopMacdSockets();
+   const nextGeneration=macdGeneration,chunkSize=25,total=Math.ceil(symbols.length/chunkSize);
+   macdSubscribedCoins=symbols.length;macdSubscribedTfCount=tfs.length;macdPlannedConnections=total;
+   renderWsDiagnostic();
+   // Preserve the existing live MACD WebSocket architecture.
+   for(let i=0;i<total;i++)connectMacdChunk(i,symbols.slice(i*chunkSize,(i+1)*chunkSize),nextGeneration);
+   renderBoxes();
+   const needed=symbols.flatMap(symbol=>tfs.map(tf=>({symbol,tf}))).filter(x=>!macdSeeded.has(x.symbol+'|'+x.tf));
+   let seedIndex=0;
+   void Promise.all(Array.from({length:6},async()=>{while(seedIndex<needed.length&&running&&nextGeneration===macdGeneration){const item=needed[seedIndex++];await seedMacdPair(item.symbol,item.tf,nextGeneration);}}));
+  }else if(!macdSockets.size&&symbols.length&&running){
+   const nextGeneration=macdGeneration,chunkSize=25,total=Math.ceil(symbols.length/chunkSize);
+   macdSubscribedCoins=symbols.length;macdSubscribedTfCount=tfs.length;macdPlannedConnections=total;renderWsDiagnostic();
+   for(let i=0;i<total;i++)connectMacdChunk(i,symbols.slice(i*chunkSize,(i+1)*chunkSize),nextGeneration);
+  }
  }
  async function scan(forceUniverse=false){
   if(busy)return;busy=true;
@@ -2263,7 +2267,7 @@ updateUniverseControls();
    await refreshUniverse(forceUniverse);
    if(running)await syncMacdFeeds();
    renderBoxes();
-   $('oiuStatus').textContent='OI universe · '+universe.length+' qualified · REST MACD refresh complete · '+stamp(Date.now());
+   $('oiuStatus').textContent='OI universe · '+universe.length+' qualified · MACD WebSocket '+macdSocketOpen+'/'+macdSockets.size+' connected · '+stamp(Date.now());
   }catch(e){$('oiuStatus').textContent='Monitor error · '+String(e&&e.message||e);}
   finally{busy=false;}
  }
