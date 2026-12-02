@@ -1943,6 +1943,15 @@ updateUniverseControls();
    <div class="perf-metric"><span>One-time candle seed errors</span><strong id="oiuWsSeedErrors">0</strong></div>
   </div>
   <div class="note" id="oiuWsExplanation">Live MACD updates should arrive through Binance WebSocket. Historical REST is used only to initialise candle history.</div>
+  <div class="status" style="margin-top:12px">ROLLING 15-MINUTE VOLUME WEBSOCKET · Binance USDⓈ-M aggregate trades</div>
+  <div class="perf-grid" style="margin-top:8px">
+   <div class="perf-metric"><span>Volume open connections</span><strong id="oiuVolWsConnections">0 / 0</strong></div>
+   <div class="perf-metric"><span>Volume subscribed symbols</span><strong id="oiuVolWsCoins">0</strong></div>
+   <div class="perf-metric"><span>Aggregate trade messages</span><strong id="oiuVolWsMessages">0</strong></div>
+   <div class="perf-metric"><span>Last volume trade</span><strong id="oiuVolWsLastTrade">Never</strong></div>
+   <div class="perf-metric"><span>Volume reconnects</span><strong id="oiuVolWsReconnects">0</strong></div>
+   <div class="perf-metric"><span>Last volume socket error</span><strong id="oiuVolWsError">None</strong></div>
+  </div>
  </section>
  <div class="status" style="margin-top:12px">Timeframe boxes (editable)</div>
  <div class="oiu-tf-selectors" id="oiuTfSelectors">
@@ -1976,7 +1985,7 @@ updateUniverseControls();
  const WS_BASE='wss://fstream.binance.com/market/stream?streams=';
  const TFS=['1m','3m','5m','15m','30m','1h','4h','6h'];
  const RED_MACD_TFS=['5m','15m'];
- let running=false,busy=false,timer=null,universe=[],universeAt=0;let volumeSymbolsKey='',volumeGeneration=0,volumeSockets=new Map(),volumeRetry=new Map(),volumeSocketOpen=0;const rollingVolume=new Map();
+ let running=false,busy=false,timer=null,universe=[],universeAt=0;let volumeSymbolsKey='',volumeGeneration=0,volumeSockets=new Map(),volumeRetry=new Map(),volumeSocketOpen=0,volumePlannedConnections=0,volumeSubscribedCoins=0,volumeMessageCount=0,volumeReconnectCount=0,volumeLastMessageAt=0,volumeLastTradeAt=0,volumeLastError='';const rollingVolume=new Map();
  const macdReadings=new Map(),macdCandles=new Map(),macdSeeded=new Set(),macdSeedInFlight=new Set();
  const macdSockets=new Map(),macdRetry=new Map();
  let macdSymbolsKey='',macdGeneration=0,macdUpdatedAt=0,macdErrors=0,macdSocketOpen=0,macdLastMessageAt=0,macdLastClosedCandleAt=0,macdMessageCount=0,macdReconnectCount=0,macdPlannedConnections=0,macdSubscribedCoins=0,macdSubscribedTfCount=0;
@@ -2002,20 +2011,21 @@ updateUniverseControls();
   for(const ws of volumeSockets.values()){ws.onclose=null;try{ws.close();}catch(e){}}
   volumeSockets.clear();volumeSocketOpen=0;
  }
- function stopVolumeFeeds(){volumeGeneration++;closeVolumeSockets();volumeRetry.clear();volumeSymbolsKey='';rollingVolume.clear();}
+ function stopVolumeFeeds(){volumeGeneration++;closeVolumeSockets();volumeRetry.clear();volumeSymbolsKey='';volumePlannedConnections=0;volumeSubscribedCoins=0;rollingVolume.clear();renderWsDiagnostic();}
  function connectVolumeChunk(index,symbols,generation){
   if(!running||generation!==volumeGeneration||!symbols.length)return;
-  const streams=symbols.map(s=>s.toLowerCase()+'@trade');
+  const streams=symbols.map(s=>s.toLowerCase()+'@aggTrade');
   const ws=new WebSocket(WS_BASE+streams.join('/'));let wasOpen=false;
   volumeSockets.set(index,ws);
   ws.onopen=()=>{
    if(volumeSockets.get(index)!==ws)return;
-   wasOpen=true;volumeSocketOpen++;
+   wasOpen=true;volumeSocketOpen++;volumeLastError='';renderWsDiagnostic();
    const openedAt=Date.now();
    symbols.forEach(symbol=>rollingVolume.set(symbol,{trades:[],head:0,total:0,coverageStart:openedAt}));
   };
   ws.onmessage=event=>{
    if(volumeSockets.get(index)!==ws)return;
+   volumeMessageCount++;volumeLastMessageAt=Date.now();
    try{
     const packet=JSON.parse(event.data),trade=packet.data;
     if(!trade||!trade.s)return;
@@ -2024,17 +2034,20 @@ updateUniverseControls();
     let state=rollingVolume.get(symbol);
     if(!state){state={trades:[],head:0,total:0,coverageStart:Date.now()};rollingVolume.set(symbol,state);}
     const quote=price*qty;if(!Number.isFinite(quote)||quote<=0)return;
+    volumeLastTradeAt=Date.now();
     const cutoff=Date.now()-ROLLING_VOLUME_MS;
     while(state.trades.length&&state.trades[0].time<cutoff){const item=state.trades.shift();state.total-=item.quote;}
     state.trades.push({time,quote});state.total+=quote;
    }catch(e){}
   };
-  ws.onerror=()=>{};
-  ws.onclose=()=>{
+  ws.onerror=()=>{volumeLastError='Volume WebSocket error on connection '+(index+1);renderWsDiagnostic();};
+  ws.onclose=event=>{
    if(volumeSockets.get(index)!==ws)return;
+   volumeLastError='Volume socket closed · code '+(event?.code??'unknown')+(event?.reason?' · '+event.reason:'');
    volumeSockets.delete(index);if(wasOpen)volumeSocketOpen=Math.max(0,volumeSocketOpen-1);
    symbols.forEach(symbol=>{const state=rollingVolume.get(symbol);if(state)state.coverageStart=null;});
-   if(!running||generation!==volumeGeneration)return;
+   if(!running||generation!==volumeGeneration){renderWsDiagnostic();return;}
+   volumeReconnectCount++;renderWsDiagnostic();
    const delay=volumeRetry.get(index)||1000;volumeRetry.set(index,Math.min(delay*2,30000));
    setTimeout(()=>connectVolumeChunk(index,symbols,generation),delay);
   };
@@ -2043,7 +2056,7 @@ updateUniverseControls();
   const key=symbols.join(',');
   if(key!==volumeSymbolsKey){
    volumeSymbolsKey=key;closeVolumeSockets();volumeRetry.clear();volumeGeneration++;rollingVolume.clear();
-   const generation=volumeGeneration,chunkSize=25,total=Math.ceil(symbols.length/chunkSize);
+   const generation=volumeGeneration,chunkSize=25,total=Math.ceil(symbols.length/chunkSize);volumePlannedConnections=total;volumeSubscribedCoins=symbols.length;renderWsDiagnostic();
    for(let i=0;i<total;i++)connectVolumeChunk(i,symbols.slice(i*chunkSize,(i+1)*chunkSize),generation);
   }
  }
@@ -2070,6 +2083,12 @@ updateUniverseControls();
   if($('oiuWsLastCandle'))$('oiuWsLastCandle').textContent=macdLastClosedCandleAt?stamp(macdLastClosedCandleAt):'Never';
   if($('oiuWsReconnects'))$('oiuWsReconnects').textContent=String(macdReconnectCount);
   if($('oiuWsSeedErrors'))$('oiuWsSeedErrors').textContent=String(macdErrors);
+  if($('oiuVolWsConnections'))$('oiuVolWsConnections').textContent=volumeSocketOpen+' / '+volumePlannedConnections;
+  if($('oiuVolWsCoins'))$('oiuVolWsCoins').textContent=String(volumeSubscribedCoins);
+  if($('oiuVolWsMessages'))$('oiuVolWsMessages').textContent=String(volumeMessageCount);
+  if($('oiuVolWsLastTrade'))$('oiuVolWsLastTrade').textContent=volumeLastTradeAt?stamp(volumeLastTradeAt):'Never';
+  if($('oiuVolWsReconnects'))$('oiuVolWsReconnects').textContent=String(volumeReconnectCount);
+  if($('oiuVolWsError'))$('oiuVolWsError').textContent=volumeLastError||'None';
  }
  function oneMinutePriceChange(symbol){
   const rows=(macdCandles.get(symbol+'|1m')||[]).filter(x=>Number(x[6])<Date.now()).sort((a,b)=>Number(a[0])-Number(b[0]));
