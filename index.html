@@ -2032,12 +2032,15 @@ updateUniverseControls();
   try{
    const rows=await get(BASE+'/fapi/v1/klines?symbol='+encodeURIComponent(symbol)+'&interval=1m&limit=15');
    if(generation!==volumeGeneration||!Array.isArray(rows)||!rows.length)return;
-   const buckets=new Map(),minute=Math.floor(Date.now()/60000)*60000,cutoff=minute-14*60000;
+   const minute=Math.floor(Date.now()/60000)*60000,cutoff=minute-14*60000;
+   const state=volumeCandles.get(symbol)||{buckets:new Map(),updated:Date.now()};
    for(const row of rows){
     const start=Number(row[0]),q=Number(row[7]);
-    if(Number.isFinite(start)&&Number.isFinite(q)&&start>=cutoff&&start<=minute)buckets.set(start,q);
+    // Seed only completed minutes. Never overwrite live aggTrade data,
+    // especially the currently forming minute.
+    if(Number.isFinite(start)&&Number.isFinite(q)&&start>=cutoff&&start<minute&&!state.buckets.has(start))state.buckets.set(start,q);
    }
-   volumeCandles.set(symbol,{buckets,updated:Date.now()});volumeSeeded.add(symbol);
+   state.updated=Date.now();volumeCandles.set(symbol,state);volumeSeeded.add(symbol);
   }catch(e){volumeSeedErrors++;}
  }
  async function syncVolumeFeeds(symbols){
@@ -2046,14 +2049,21 @@ updateUniverseControls();
   if(key!==volumeSymbolsKey){
    volumeSymbolsKey=key;closeVolumeSockets();volumeRetry.clear();volumeGeneration++;changed=true;
   }
-  const generation=volumeGeneration,missing=symbols.filter(symbol=>!volumeSeeded.has(symbol));let ix=0;
-  await Promise.all(Array.from({length:10},async()=>{while(ix<missing.length&&generation===volumeGeneration){const symbol=missing[ix++];await seedVolumePair(symbol,generation);}}));
-  // Start live feeds after REST seeding so the initial snapshot cannot overwrite trades
-  // already received from the WebSocket.
+  const generation=volumeGeneration;
+  // Open the live trade stream immediately; REST history seeding must not delay
+  // WebSocket startup. The seed routine merges only missing completed-minute buckets.
   if(changed&&running&&generation===volumeGeneration){
    const chunk=25,total=Math.ceil(symbols.length/chunk);
    for(let i=0;i<total;i++)connectVolumeChunk(i,symbols.slice(i*chunk,(i+1)*chunk),generation);
   }
+  const missing=symbols.filter(symbol=>!volumeSeeded.has(symbol));let ix=0,seeded=0;
+  $('oiuStatus').textContent='Volume WebSocket starting · seeding '+missing.length+' rolling-volume histories…';
+  await Promise.all(Array.from({length:20},async()=>{
+   while(ix<missing.length&&generation===volumeGeneration){
+    const symbol=missing[ix++];await seedVolumePair(symbol,generation);seeded++;
+    if(seeded%25===0)$('oiuStatus').textContent='Volume WebSocket live · seeded '+seeded+'/'+missing.length+' rolling-volume histories…';
+   }
+  }));
  }
 
  const enabledTFs=()=>[...document.querySelectorAll('#oiuTfSelectors input:checked')].map(x=>x.value);
