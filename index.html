@@ -1991,7 +1991,7 @@ updateUniverseControls();
   <div class="oiu-card" data-tf="6h"><h3>6h · QUALIFIED COINS <span class="status" data-count="6h">0</span></h3><div class="empty">Waiting for universe scan</div></div>
  </div>
  <div class="row" style="justify-content:space-between;margin-top:18px"><h3 style="font-size:15px;margin:0">QUALIFYING 24H OI UNIVERSE</h3><span class="status" id="oiuUniverseCount">0 coins</span></div>
- <div style="overflow-x:auto"><table class="oiu-universe-table"><thead><tr><th>Coin</th><th>24h USD OI change</th><th>Live USD OI</th><th>15m volume increase</th><th>Updated</th></tr></thead><tbody id="oiuUniverseRows"><tr><td colspan="4" class="empty">Start the monitor to build the universe.</td></tr></tbody></table></div>
+ <div style="overflow-x:auto"><table class="oiu-universe-table"><thead><tr><th>Coin</th><th>24h USD OI change</th><th>Live USD OI</th><th>15m volume increase</th><th>Updated</th></tr></thead><tbody id="oiuUniverseRows"><tr><td colspan="5" class="empty">Start the monitor to build the universe.</td></tr></tbody></table></div>
 </section>
 </section>
 <script>
@@ -2085,7 +2085,7 @@ updateUniverseControls();
   renderBoxes();
  }
  async function refreshUniverse(force=false){
-  if(!force&&Date.now()-universeAt<5*60*1000)return;
+  if(!force&&Date.now()-universeAt<Math.min(5*60*1000,Math.max(30000,Number($('oiuRefresh').value)||60000)))return;
   $('oiuStatus').textContent='Refreshing 24h OI universe…';
   const [info,tickers,marks]=await Promise.all([get(BASE+'/fapi/v1/exchangeInfo'),get(BASE+'/fapi/v1/ticker/24hr'),get(BASE+'/fapi/v1/premiumIndex')]);
   const eligible=new Set(info.symbols.filter(s=>s.status==='TRADING'&&s.contractType==='PERPETUAL'&&s.quoteAsset==='USDT'&&s.marginAsset==='USDT').map(s=>s.symbol));
