@@ -1950,8 +1950,8 @@ updateUniverseControls();
   <div class="row" style="justify-content:space-between"><h2 style="font-size:15px;margin:0">RED MACD MONITOR</h2><span class="status" id="oiuRedMacdStatus">Waiting for 24H OI universe</span></div>
   <p class="note">All coins in the qualifying 24H OI Universe with a negative MACD histogram on the latest completed candle. Uses MACD (12,26,9) and updates through Binance WebSockets.</p>
   <div class="oiu-red-macd">
-   <div class="oiu-red-macd-card"><h3>5m RED MACD <span class="status" id="oiuRedMacd5mCount">0</span></h3><div class="oiu-red-macd-list" id="oiuRedMacd5m"><div class="empty">Waiting for candle data</div></div></div>
-   <div class="oiu-red-macd-card"><h3>15m RED MACD <span class="status" id="oiuRedMacd15mCount">0</span></h3><div class="oiu-red-macd-list" id="oiuRedMacd15m"><div class="empty">Waiting for candle data</div></div></div>
+   <div class="oiu-red-macd-card"><h3>5m RED MACD <span class="status" id="oiuRedMacd5mCount">0</span></h3><label class="note" for="oiuRedMacd5mRsi">Minimum 5m RSI (14)</label><input id="oiuRedMacd5mRsi" type="number" min="0" max="100" step="0.1" value="55" style="width:90px;margin:4px 0 8px"><div class="oiu-red-macd-list" id="oiuRedMacd5m"><div class="empty">Waiting for candle data</div></div></div>
+   <div class="oiu-red-macd-card"><h3>15m RED MACD <span class="status" id="oiuRedMacd15mCount">0</span></h3><label class="note" for="oiuRedMacd15mRsi">Minimum 15m RSI (14)</label><input id="oiuRedMacd15mRsi" type="number" min="0" max="100" step="0.1" value="55" style="width:90px;margin:4px 0 8px"><div class="oiu-red-macd-list" id="oiuRedMacd15m"><div class="empty">Waiting for candle data</div></div></div>
   </div>
  </section>
  <div class="oiu-grid" id="oiuAlertGrid">
@@ -2024,14 +2024,15 @@ updateUniverseControls();
   for(const tf of RED_MACD_TFS){
    const target=$('oiuRedMacd'+tf),count=$('oiuRedMacd'+tf+'Count');
    if(!target||!count)continue;
-   const rows=universe.map(coin=>({symbol:coin.symbol,macd:macdReadings.get(coin.symbol+'|'+tf)}))
-    .filter(x=>x.macd&&x.macd.direction==='BEARISH')
+   const threshold=Math.max(0,Math.min(100,Number($('oiuRedMacd'+tf+'Rsi')?.value??55)));
+   const rows=universe.map(coin=>({symbol:coin.symbol,macd:macdReadings.get(coin.symbol+'|'+tf),rsi:oiuRsiValue(coin.symbol,tf)}))
+    .filter(x=>x.macd&&x.macd.direction==='BEARISH'&&Number.isFinite(x.rsi)&&x.rsi>=threshold)
     .sort((a,b)=>a.macd.histogram-b.macd.histogram);
    count.textContent=String(rows.length);
-   target.innerHTML=rows.length?rows.map(x=>'<div class="oiu-red-macd-row"><strong>'+x.symbol+'</strong><span class="oiu-red-macd-value">'+Number(x.macd.histogram).toFixed(8)+'</span></div>').join(''):'<div class="empty">No coins currently have a red '+tf+' MACD</div>';
+   target.innerHTML=rows.length?rows.map(x=>'<div class="oiu-red-macd-row"><strong>'+x.symbol+'</strong><span class="oiu-red-macd-value">RSI '+x.rsi.toFixed(1)+' · '+Number(x.macd.histogram).toFixed(8)+'</span></div>').join(''):'<div class="empty">No coins meet red '+tf+' MACD + RSI ≥ '+threshold+'</div>';
   }
   const status=$('oiuRedMacdStatus');
-  if(status)status.textContent=universe.length+' coins in 24H OI universe · completed candles · MACD 12,26,9';
+  if(status)status.textContent=universe.length+' coins in 24H OI universe · completed candles · MACD 12,26,9 + RSI(14)';
  }
  function renderBoxes(){
   const selected=new Set(enabledTFs());
@@ -2197,9 +2198,11 @@ updateUniverseControls();
  $('oiuThreshold').addEventListener('change',()=>{universeAt=0;if(running)scan(true);});
  $('oiuMacdCandleLimit').addEventListener('input',()=>renderBoxes());
  $('oiuPriceChangeLimit').addEventListener('input',()=>renderBoxes());
+  $('oiuRedMacd5mRsi').addEventListener('input',()=>renderBoxes());
+  $('oiuRedMacd15mRsi').addEventListener('input',()=>renderBoxes());
  const OIU_SETTINGS_KEY='shortHunterOiUniverseSettings_v1';
  function saveOiuSettings(){
-  const settings={threshold:$('oiuThreshold').value,candleLimit:$('oiuMacdCandleLimit').value,priceLimit:$('oiuPriceChangeLimit').value,refresh:$('oiuRefresh').value,timeframes:enabledTFs()};
+  const settings={threshold:$('oiuThreshold').value,candleLimit:$('oiuMacdCandleLimit').value,priceLimit:$('oiuPriceChangeLimit').value,refresh:$('oiuRefresh').value,timeframes:enabledTFs(),redMacd5mRsi:$('oiuRedMacd5mRsi').value,redMacd15mRsi:$('oiuRedMacd15mRsi').value};
   try{localStorage.setItem(OIU_SETTINGS_KEY,JSON.stringify(settings));$('oiuStatus').textContent='24H OI Universe settings saved on this device · '+stamp(Date.now());}
   catch(error){$('oiuStatus').textContent='Could not save settings · '+String(error&&error.message||error);}
  }
@@ -2211,6 +2214,8 @@ updateUniverseControls();
    if(settings.candleLimit!==undefined)$('oiuMacdCandleLimit').value=String(settings.candleLimit);
    if(settings.priceLimit!==undefined)$('oiuPriceChangeLimit').value=String(settings.priceLimit);
    if(settings.refresh!==undefined)$('oiuRefresh').value=String(settings.refresh);
+    if(settings.redMacd5mRsi!==undefined)$('oiuRedMacd5mRsi').value=String(settings.redMacd5mRsi);
+    if(settings.redMacd15mRsi!==undefined)$('oiuRedMacd15mRsi').value=String(settings.redMacd15mRsi);
    if(Array.isArray(settings.timeframes))document.querySelectorAll('#oiuTfSelectors input').forEach(el=>el.checked=settings.timeframes.includes(el.value));
   }catch(error){}
  }
