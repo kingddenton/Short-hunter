@@ -168,7 +168,7 @@ body .alert-entry > .alert-change.change-neutral{
   <label class="status" for="mainMacdPriceMin">Minimum absolute price move (%)</label>
   <input id="mainMacdPriceMin" type="number" min="0" step="0.01" value="0.2" style="width:85px;background:#0e1729;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:8px">
   <label class="status" for="refreshInterval">Scan refresh</label>
-  <select id="refreshInterval" style="width:auto;min-width:110px;background:#0e1729;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:8px"><option value="10000">10 seconds</option><option value="30000">30 seconds</option><option value="60000" selected>60 seconds</option><option value="0">Continuous</option></select>
+  <select id="refreshInterval" style="width:auto;min-width:110px;background:#0e1729;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:8px"><option value="10000">10 seconds</option><option value="30000" selected>30 seconds</option><option value="60000">60 seconds</option><option value="0">Continuous</option></select>
   <label class="status" for="workerCount">Concurrent workers (1–20)</label>
   <input id="workerCount" type="number" min="1" max="20" step="1" value="8" style="width:75px;background:#0e1729;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:8px">
   <label class="status" style="display:inline-flex;align-items:center;gap:6px"><input id="confirm15mBull" type="checkbox" style="width:auto"> 15m Supertrend direction confirmation</label>
@@ -1933,14 +1933,14 @@ updateUniverseControls();
    <strong id="oiuWsState" style="color:#ffc078">STOPPED</strong>
   </div>
   <div class="perf-grid" style="margin-top:8px">
-   <div class="perf-metric"><span>Open connections</span><strong id="oiuWsConnections">0 / 0</strong></div>
-   <div class="perf-metric"><span>Subscribed coins</span><strong id="oiuWsCoins">0</strong></div>
-   <div class="perf-metric"><span>Timeframes / streams</span><strong id="oiuWsStreams">0 / 0</strong></div>
-   <div class="perf-metric"><span>Messages received</span><strong id="oiuWsMessages">0</strong></div>
-   <div class="perf-metric"><span>Last WebSocket message</span><strong id="oiuWsLastMessage">Never</strong></div>
+   <div class="perf-metric"><span>WebSocket connections</span><strong id="oiuWsConnections">0 / 0</strong></div>
+   <div class="perf-metric"><span>Coins in MACD scan</span><strong id="oiuWsCoins">0</strong></div>
+   <div class="perf-metric"><span>MACD REST requests</span><strong id="oiuWsStreams">0 / 0</strong></div>
+   <div class="perf-metric"><span>REST scan completed</span><strong id="oiuWsMessages">0</strong></div>
+   <div class="perf-metric"><span>Last REST scan</span><strong id="oiuWsLastMessage">Never</strong></div>
    <div class="perf-metric"><span>Last completed candle</span><strong id="oiuWsLastCandle">Never</strong></div>
-   <div class="perf-metric"><span>Reconnects</span><strong id="oiuWsReconnects">0</strong></div>
-   <div class="perf-metric"><span>One-time candle seed errors</span><strong id="oiuWsSeedErrors">0</strong></div>
+   <div class="perf-metric"><span>WebSocket reconnects</span><strong id="oiuWsReconnects">0</strong></div>
+   <div class="perf-metric"><span>REST candle errors</span><strong id="oiuWsSeedErrors">0</strong></div>
   </div>
   <div class="note" id="oiuWsExplanation">REST-only mode: rolling 15m quote volume and MACD candles are refreshed through Binance REST with 20 concurrent workers. No WebSocket connection is required.</div>
  </section>
@@ -2069,23 +2069,15 @@ updateUniverseControls();
  const mapLimit=async(items,limit,fn)=>{let i=0;await Promise.all(Array.from({length:Math.min(limit,items.length)},async()=>{while(i<items.length){const item=items[i++];await fn(item);}}));};
  function renderWsDiagnostic(){
   const state=$('oiuWsState');
-  const open=macdSocketOpen,total=macdPlannedConnections;
-  let label='STOPPED',color='#ffc078';
-  if(running){
-   if(total>0&&open===total){label='CONNECTED · LIVE';color='var(--green)';}
-   else if(open>0){label='PARTIALLY CONNECTED';color='#ffc078';}
-   else if(macdSockets.size>0){label='CONNECTING / RECONNECTING';color='#ffc078';}
-   else if(macdSubscribedCoins===0){label='WAITING FOR OI UNIVERSE';color='#ffc078';}
-   else{label='WAITING FOR CONNECTION';color='#ffc078';}
-  }
+  const label=running?'REST MODE · ACTIVE':'STOPPED',color=running?'var(--green)':'#ffc078';
   if(state){state.textContent=label;state.style.color=color;}
-  if($('oiuWsConnections'))$('oiuWsConnections').textContent=open+' / '+total;
+  if($('oiuWsConnections'))$('oiuWsConnections').textContent='Not used';
   if($('oiuWsCoins'))$('oiuWsCoins').textContent=String(macdSubscribedCoins);
-  if($('oiuWsStreams'))$('oiuWsStreams').textContent=macdSubscribedTfCount+' / '+(macdSubscribedCoins*macdSubscribedTfCount);
-  if($('oiuWsMessages'))$('oiuWsMessages').textContent=String(macdMessageCount);
-  if($('oiuWsLastMessage'))$('oiuWsLastMessage').textContent=macdLastMessageAt?stamp(macdLastMessageAt):'Never';
-  if($('oiuWsLastCandle'))$('oiuWsLastCandle').textContent=macdLastClosedCandleAt?stamp(macdLastClosedCandleAt):'Never';
-  if($('oiuWsReconnects'))$('oiuWsReconnects').textContent=String(macdReconnectCount);
+  if($('oiuWsStreams'))$('oiuWsStreams').textContent=String(macdSubscribedCoins*macdSubscribedTfCount);
+  if($('oiuWsMessages'))$('oiuWsMessages').textContent=String(macdLastMessageAt?1:0);
+  if($('oiuWsLastMessage'))$('oiuWsLastMessage').textContent=macdLastMessageAt?stamp(macdLastMessageAt):'Awaiting REST scan';
+  if($('oiuWsLastCandle'))$('oiuWsLastCandle').textContent=macdLastClosedCandleAt?stamp(macdLastClosedCandleAt):'Awaiting REST scan';
+  if($('oiuWsReconnects'))$('oiuWsReconnects').textContent='Not used';
   if($('oiuWsSeedErrors'))$('oiuWsSeedErrors').textContent=String(macdErrors);
  }
  function oneMinutePriceChange(symbol){
@@ -2276,7 +2268,7 @@ updateUniverseControls();
   finally{busy=false;}
  }
  function schedule(){if(!running)return;scan(false).finally(()=>{if(running)timer=setTimeout(schedule,Math.max(30000,Number($('oiuRefresh').value)||30000));});}
- $('oiuStart').onclick=()=>{if(running)return;running=true;$('oiuStart').disabled=true;$('oiuStop').disabled=false;scan(true).finally(()=>{if(running)timer=setTimeout(schedule,Math.max(30000,Number($('oiuRefresh').value)||60000));});};
+ $('oiuStart').onclick=()=>{if(running)return;running=true;$('oiuStart').disabled=true;$('oiuStop').disabled=false;scan(true).finally(()=>{if(running)timer=setTimeout(schedule,Math.max(30000,Number($('oiuRefresh').value)||30000));});};
  $('oiuStop').onclick=()=>{running=false;if(timer)clearTimeout(timer);timer=null;stopVolumeFeeds();stopMacdSockets();$('oiuStart').disabled=false;$('oiuStop').disabled=true;$('oiuStatus').textContent='Stopped · universe and box contents retained';macdPlannedConnections=0;renderBoxes();};
  $('oiuScanNow').onclick=()=>scan(true);
  $('oiuClear').onclick=()=>{universe=[];universeAt=0;stopVolumeFeeds();stopMacdSockets();macdSymbolsKey='';macdReadings.clear();macdCandles.clear();macdSeeded.clear();macdSubscribedCoins=0;macdSubscribedTfCount=0;macdPlannedConnections=0;renderUniverse();$('oiuStatus').textContent='Boxes cleared · scan to rebuild the 24h OI universe';};
