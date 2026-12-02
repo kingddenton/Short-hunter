@@ -1967,7 +1967,7 @@ updateUniverseControls();
   <div class="oiu-card" data-tf="6h"><h3>6h · QUALIFIED COINS <span class="status" data-count="6h">0</span></h3><div class="empty">Waiting for universe scan</div></div>
  </div>
  <div class="row" style="justify-content:space-between;margin-top:18px"><h3 style="font-size:15px;margin:0">QUALIFYING 24H OI UNIVERSE</h3><span class="status" id="oiuUniverseCount">0 coins</span></div>
- <div style="overflow-x:auto"><table class="oiu-universe-table"><thead><tr><th>Coin</th><th>24h USD OI change</th><th>Live USD OI</th><th>Updated</th></tr></thead><tbody id="oiuUniverseRows"><tr><td colspan="4" class="empty">Start the monitor to build the universe.</td></tr></tbody></table></div>
+ <div style="overflow-x:auto"><table class="oiu-universe-table"><thead><tr><th>Coin</th><th>24h USD OI change</th><th>Live USD OI</th><th>15m volume increase</th><th>Updated</th></tr></thead><tbody id="oiuUniverseRows"><tr><td colspan="4" class="empty">Start the monitor to build the universe.</td></tr></tbody></table></div>
 </section>
 </section>
 <script>
@@ -2057,7 +2057,7 @@ updateUniverseControls();
  }
  function renderUniverse(){
   $('oiuUniverseCount').textContent=universe.length+' coins';
-  $('oiuUniverseRows').innerHTML=universe.length?universe.map(x=>'<tr><td><strong>'+x.symbol+'</strong></td><td style="color:var(--green);font-weight:800">'+pct(x.change)+'</td><td>'+fmt(x.liveValue)+'</td><td>'+stamp(x.updated)+'</td></tr>').join(''):'<tr><td colspan="4" class="empty">No coins currently above the OI threshold.</td></tr>';
+  $('oiuUniverseRows').innerHTML=universe.length?universe.map(x=>'<tr><td><strong>'+x.symbol+'</strong></td><td style="color:var(--green);font-weight:800">'+pct(x.change)+'</td><td>'+fmt(x.liveValue)+'</td><td>'+fmt(x.volumeDelta)+'</td><td>'+stamp(x.updated)+'</td></tr>').join(''):'<tr><td colspan="5" class="empty">No coins currently above the OI and 15m volume thresholds.</td></tr>';
   renderBoxes();
  }
  async function refreshUniverse(force=false){
@@ -2078,7 +2078,7 @@ updateUniverseControls();
     let base=null;for(const x of samples){if(x.time<=target)base=x;else break;}
     if(!base||target-base.time>10*60*1000)throw new Error('24h baseline unavailable');
     const liveValue=qty*price,change=(liveValue-base.value)/base.value*100;
-    if(change>threshold)hits.push({symbol,change,liveValue,updated:time});
+    if(change>threshold)hits.push({symbol,change,liveValue,volumeDelta:volumeDelta(symbol),updated:time});
    }catch(e){errors++;}
    done++;if(done%25===0)$('oiuStatus').textContent='Building OI universe · '+done+'/'+symbols.length+' · '+hits.length+' qualifying';
   });
