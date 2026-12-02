@@ -2042,13 +2042,18 @@ updateUniverseControls();
  }
  async function syncVolumeFeeds(symbols){
   const key=symbols.join(',');
+  let changed=false;
   if(key!==volumeSymbolsKey){
-   volumeSymbolsKey=key;closeVolumeSockets();volumeRetry.clear();volumeGeneration++;
-   const generation=volumeGeneration,chunk=25,total=Math.ceil(symbols.length/chunk);
+   volumeSymbolsKey=key;closeVolumeSockets();volumeRetry.clear();volumeGeneration++;changed=true;
+  }
+  const generation=volumeGeneration,missing=symbols.filter(symbol=>!volumeSeeded.has(symbol));let ix=0;
+  await Promise.all(Array.from({length:10},async()=>{while(ix<missing.length&&generation===volumeGeneration){const symbol=missing[ix++];await seedVolumePair(symbol,generation);}}));
+  // Start live feeds after REST seeding so the initial snapshot cannot overwrite trades
+  // already received from the WebSocket.
+  if(changed&&running&&generation===volumeGeneration){
+   const chunk=25,total=Math.ceil(symbols.length/chunk);
    for(let i=0;i<total;i++)connectVolumeChunk(i,symbols.slice(i*chunk,(i+1)*chunk),generation);
   }
-  const generation=volumeGeneration,missing=symbols.filter(s=>!volumeSeeded.has(s));let ix=0;
-  await Promise.all(Array.from({length:10},async()=>{while(ix<missing.length&&generation===volumeGeneration){const symbol=missing[ix++];await seedVolumePair(symbol,generation);}}));
  }
 
  const enabledTFs=()=>[...document.querySelectorAll('#oiuTfSelectors input:checked')].map(x=>x.value);
