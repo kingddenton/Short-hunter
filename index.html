@@ -2041,13 +2041,13 @@ updateUniverseControls();
   for(const tf of TFS){
    const card=document.querySelector('.oiu-card[data-tf="'+tf+'"]');if(!card)continue;
    const candidates=selected.has(tf)?universe.map(coin=>({coin,macd:macdReadings.get(coin.symbol+'|'+tf),priceChange:oneMinutePriceChange(coin.symbol),rsi:oiuRsiValue(coin.symbol,tf)})).filter(x=>x.macd&&x.macd.direction!=='NEUTRAL'&&x.macd.candleCount>=1&&x.macd.candleCount<=candleLimit&&Number.isFinite(x.rsi)):[];
-   // Post-qualification filter: bullish needs +threshold; bearish needs -threshold.
+   // Keep the existing directional price-change qualification unchanged.
    const readings=candidates.filter(x=>x.priceChange!==null&&(x.macd.direction==='BULLISH'?x.priceChange>=priceLimit:x.priceChange<=-priceLimit));
    const bull=readings.filter(x=>x.macd.direction==='BULLISH'),bear=readings.filter(x=>x.macd.direction==='BEARISH');
    const pending=selected.has(tf)?universe.filter(coin=>!macdReadings.has(coin.symbol+'|'+tf)).length:0;
-   const rows=items=>items.length?items.map(x=>'<div class="oiu-alert" style="justify-content:flex-start;gap:9px"><strong>'+x.coin.symbol+'</strong><span>'+x.rsi.toFixed(2)+'</span><span>'+pct(x.coin.change)+'</span></div>').join(''):'<div class="empty">None</div>';
-   card.innerHTML='<h3>'+tf+' · MACD <span class="status">'+(bull.length+bear.length)+'</span></h3>'+
-    (selected.has(tf)?'<div class="oiu-macd-side bull"><strong>BULLISH · '+bull.length+'</strong>'+rows(bull)+'</div><div class="oiu-macd-side bear"><strong>BEARISH · '+bear.length+'</strong>'+rows(bear)+'</div>'+(pending?'<div class="empty">'+pending+' coins awaiting MACD seed</div>':''):'<div class="empty">Timeframe disabled</div>');
+   const rows=readings.length?readings.map(x=>'<div class="oiu-alert '+(x.macd.direction==='BULLISH'?'bull':'bear')+'" style="justify-content:flex-start;gap:9px;color:'+(x.macd.direction==='BULLISH'?'var(--green)':'var(--red)')+'"><strong>'+x.coin.symbol+'</strong><span>'+x.rsi.toFixed(2)+'</span><span>'+pct(x.coin.change)+'</span></div>').join(''):'<div class="empty">None</div>';
+   card.innerHTML='<h3>'+tf+' · MACD <span class="status">'+readings.length+'</span></h3>'+
+    (selected.has(tf)?'<div class="oiu-macd-side" style="flex:1 1 auto;min-height:0;overflow:auto"><strong><span style="color:var(--green)">BULLISH · '+bull.length+'</span> &nbsp; <span style="color:var(--red)">BEARISH · '+bear.length+'</span></strong>'+rows+(pending?'<div class="empty">'+pending+' coins awaiting MACD seed</div>':'')+'</div>':'<div class="empty">Timeframe disabled</div>');
   }
   const diag=$('oiuMacdStatus');
   if(diag)diag.textContent='MACD 12,26,9 · Binance WebSocket · '+macdSocketOpen+'/'+macdSockets.size+' connections · history seeded '+macdSeeded.size+' · last candle '+(macdUpdatedAt?stamp(macdUpdatedAt):'waiting')+' · '+macdErrors+' seed errors';
