@@ -1989,7 +1989,7 @@ updateUniverseControls();
  function pruneRollingVolume(symbol,now=Date.now()){
   const state=rollingVolume.get(symbol);if(!state)return null;
   const cutoff=now-ROLLING_VOLUME_MS;
-  while(state.trades.length&&state.trades[0].time<cutoff){const item=state.trades.shift();state.total-=item.quote;}
+  while(state.head<state.trades.length&&state.trades[state.head].time<cutoff){state.total-=state.trades[state.head].quote;state.head++;}if(state.head>512&&state.head*2>state.trades.length){state.trades=state.trades.slice(state.head);state.head=0;}
   if(state.total<0&&state.total>-0.01)state.total=0;
   return state;
  }
@@ -2012,7 +2012,7 @@ updateUniverseControls();
    if(volumeSockets.get(index)!==ws)return;
    wasOpen=true;volumeSocketOpen++;
    const openedAt=Date.now();
-   symbols.forEach(symbol=>rollingVolume.set(symbol,{trades:[],total:0,coverageStart:openedAt}));
+   symbols.forEach(symbol=>rollingVolume.set(symbol,{trades:[],head:0,total:0,coverageStart:openedAt}));
   };
   ws.onmessage=event=>{
    if(volumeSockets.get(index)!==ws)return;
@@ -2022,7 +2022,7 @@ updateUniverseControls();
     const symbol=trade.s,time=Number(trade.T),price=Number(trade.p),qty=Number(trade.q);
     if(!(Number.isFinite(time)&&price>0&&qty>0))return;
     let state=rollingVolume.get(symbol);
-    if(!state){state={trades:[],total:0,coverageStart:Date.now()};rollingVolume.set(symbol,state);}
+    if(!state){state={trades:[],head:0,total:0,coverageStart:Date.now()};rollingVolume.set(symbol,state);}
     const quote=price*qty;if(!Number.isFinite(quote)||quote<=0)return;
     const cutoff=Date.now()-ROLLING_VOLUME_MS;
     while(state.trades.length&&state.trades[0].time<cutoff){const item=state.trades.shift();state.total-=item.quote;}
