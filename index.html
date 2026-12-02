@@ -1925,7 +1925,7 @@ updateUniverseControls();
   <label class="status" for="oiuRefresh">Refresh</label><select id="oiuRefresh"><option value="30000">30 seconds</option><option value="60000" selected>60 seconds</option><option value="120000">2 minutes</option><option value="300000">5 minutes</option></select>
   <button class="primary" type="button" id="oiuStart">Start</button><button class="stop" type="button" id="oiuStop" disabled>Stop</button><button type="button" id="oiuScanNow">Scan now</button><button type="button" id="oiuClear">Clear boxes</button><button type="button" id="oiuSaveSettings">Save settings</button>
  </div>
- <div class="note">Pre-qualification: current 15m candle quote volume minus the previous completed 15m candle quote volume must meet the editable threshold (default $500,000). Then qualify Binance USDⓈ-M USDT perpetuals with 24h USD OI increase strictly above the threshold and at least $2m 24h quote volume. MACD (12,26,9) on the latest completed candle sorts each qualifying coin into bullish or bearish lists independently for each enabled timeframe. A coin appears from candle 1 of a new MACD flip and remains through the editable candle limit; it is removed when its count exceeds that limit. A new flip starts a fresh count. MACD does not change OI universe membership.</div>
+ <div class="note">Pre-qualification: rolling 15m quote volume is calculated from the latest 15 one-minute quote-volume buckets, seeded from Binance klines and updated live with aggTrade WebSocket data. The editable threshold defaults to $500,000; it does not wait for a 15m candle to close. Then qualify Binance USDⓈ-M USDT perpetuals with 24h USD OI increase strictly above the threshold and at least $2m 24h quote volume. MACD (12,26,9) on the latest completed candle sorts each qualifying coin into bullish or bearish lists independently for each enabled timeframe. A coin appears from candle 1 of a new MACD flip and remains through the editable candle limit; it is removed when its count exceeds that limit. A new flip starts a fresh count. MACD does not change OI universe membership.</div>
  <div class="status" id="oiuMacdStatus">MACD 12,26,9 · waiting for first scan</div>
  <section class="panel" id="oiuWsDiagnostic" style="margin:12px 0;padding:12px;border-color:#386b61">
   <div class="row" style="justify-content:space-between;align-items:center">
@@ -1973,7 +1973,7 @@ updateUniverseControls();
 <script>
 (()=>{
  const $=id=>document.getElementById(id),BASE='https://fapi.binance.com';
- const WS_BASE='wss://fstream.binance.com/market/stream?streams=';
+ const WS_BASE='wss://fstream.binance.com/stream?streams=';
  const TFS=['1m','3m','5m','15m','30m','1h','4h','6h'];
  const RED_MACD_TFS=['5m','15m'];
  let running=false,busy=false,timer=null,universe=[],universeAt=0;let volumeSymbolsKey='',volumeGeneration=0,volumeSockets=new Map(),volumeRetry=new Map(),volumeSocketOpen=0,volumeSeedErrors=0;const volumeCandles=new Map(),volumeSeeded=new Set();
@@ -1985,28 +1985,70 @@ updateUniverseControls();
  const stamp=t=>new Date(t).toLocaleTimeString();
  const get=async url=>{const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw new Error('Binance HTTP '+r.status);return r.json();};
  const volumeThreshold=()=>Math.max(0,Number($('oiuVolChangeMin')?.value)||0);
- const volumeDelta=symbol=>{const x=volumeCandles.get(symbol);return x&&Number.isFinite(x.currentQ)&&Number.isFinite(x.previousQ)?x.currentQ-x.previousQ:null;};
+ // Rolling 15-minute quote volume, maintained as timestamped one-minute buckets.
+ // REST seeds the latest 15 one-minute buckets; aggTrade adds each new trade immediately.
+ const volumeDelta=symbol=>{
+  const x=volumeCandles.get(symbol);if(!x||!x.buckets)return null;
+  const minute=Math.floor(Date.now()/60000)*60000,cutoff=minute-14*60000;
+  let total=0;
+  for(const [start,q] of x.buckets){if(start<cutoff)x.buckets.delete(start);else total+=q;}
+  return total;
+ };
  function closeVolumeSockets(){for(const ws of volumeSockets.values()){ws.onclose=null;try{ws.close();}catch(e){}}volumeSockets.clear();volumeSocketOpen=0;}
  function stopVolumeFeeds(){volumeGeneration++;closeVolumeSockets();volumeRetry.clear();volumeSymbolsKey='';volumeCandles.clear();volumeSeeded.clear();}
  function connectVolumeChunk(index,symbols,generation){
   if(!running||generation!==volumeGeneration||!symbols.length)return;
-  const streams=symbols.map(s=>s.toLowerCase()+'@kline_15m');
-  const ws=new WebSocket(WS_BASE+streams.join('/'));let wasOpen=false;volumeSockets.set(index,ws);
-  ws.onopen=()=>{if(volumeSockets.get(index)!==ws)return;wasOpen=true;volumeSocketOpen++;};
-  ws.onmessage=event=>{if(volumeSockets.get(index)!==ws)return;try{const p=JSON.parse(event.data),k=p.data&&p.data.k;if(!k||k.i!=='15m')return;const symbol=k.s,start=Number(k.t),q=Number(k.Q);if(!Number.isFinite(q))return;const old=volumeCandles.get(symbol);if(!old||start>old.start){const prev=old?old.currentQ:null;volumeCandles.set(symbol,{previousQ:Number.isFinite(prev)?prev:null,currentQ:q,start,updated:Date.now()});}else if(start===old.start){old.currentQ=q;old.updated=Date.now();}}catch(e){}};
+  const streams=symbols.map(s=>s.toLowerCase()+'@aggTrade');
+  const ws=new WebSocket(WS_BASE+streams.join('/'));let wasOpen=false;
+  volumeSockets.set(index,ws);
+  ws.onopen=()=>{if(volumeSockets.get(index)!==ws)return;wasOpen=true;volumeSocketOpen++;volumeRetry.set(index,1000);};
+  ws.onmessage=event=>{
+   if(volumeSockets.get(index)!==ws)return;
+   try{
+    const p=JSON.parse(event.data),trade=p.data;
+    if(!trade||!trade.s)return;
+    const symbol=trade.s,time=Number(trade.T),price=Number(trade.p),qty=Number(trade.q);
+    if(!(time>0&&price>0&&qty>0))return;
+    let state=volumeCandles.get(symbol);
+    if(!state){state={buckets:new Map(),updated:time};volumeCandles.set(symbol,state);}
+    const minute=Math.floor(time/60000)*60000;
+    state.buckets.set(minute,(state.buckets.get(minute)||0)+(price*qty));
+    state.updated=time;
+    const cutoff=Math.floor(Date.now()/60000)*60000-14*60000;
+    for(const start of state.buckets.keys())if(start<cutoff)state.buckets.delete(start);
+   }catch(e){}
+  };
   ws.onerror=()=>{};
-  ws.onclose=()=>{if(volumeSockets.get(index)!==ws)return;volumeSockets.delete(index);if(wasOpen)volumeSocketOpen=Math.max(0,volumeSocketOpen-1);if(!running||generation!==volumeGeneration)return;const delay=volumeRetry.get(index)||1000;volumeRetry.set(index,Math.min(delay*2,30000));setTimeout(()=>connectVolumeChunk(index,symbols,generation),delay);};
+  ws.onclose=()=>{
+   if(volumeSockets.get(index)!==ws)return;
+   volumeSockets.delete(index);if(wasOpen)volumeSocketOpen=Math.max(0,volumeSocketOpen-1);
+   if(!running||generation!==volumeGeneration)return;
+   const delay=volumeRetry.get(index)||1000;volumeRetry.set(index,Math.min(delay*2,30000));
+   setTimeout(()=>connectVolumeChunk(index,symbols,generation),delay);
+  };
  }
  async function seedVolumePair(symbol,generation){
   if(volumeSeeded.has(symbol))return;
-  try{const rows=await get(BASE+'/fapi/v1/klines?symbol='+encodeURIComponent(symbol)+'&interval=15m&limit=2');if(generation!==volumeGeneration||!Array.isArray(rows)||rows.length<2)return;const prev=rows[rows.length-2],cur=rows[rows.length-1];volumeCandles.set(symbol,{previousQ:Number(prev[7]),currentQ:Number(cur[7]),start:Number(cur[0]),updated:Date.now()});volumeSeeded.add(symbol);}
-  catch(e){volumeSeedErrors++;}
+  try{
+   const rows=await get(BASE+'/fapi/v1/klines?symbol='+encodeURIComponent(symbol)+'&interval=1m&limit=15');
+   if(generation!==volumeGeneration||!Array.isArray(rows)||!rows.length)return;
+   const buckets=new Map(),minute=Math.floor(Date.now()/60000)*60000,cutoff=minute-14*60000;
+   for(const row of rows){
+    const start=Number(row[0]),q=Number(row[7]);
+    if(Number.isFinite(start)&&Number.isFinite(q)&&start>=cutoff&&start<=minute)buckets.set(start,q);
+   }
+   volumeCandles.set(symbol,{buckets,updated:Date.now()});volumeSeeded.add(symbol);
+  }catch(e){volumeSeedErrors++;}
  }
  async function syncVolumeFeeds(symbols){
   const key=symbols.join(',');
-  if(key!==volumeSymbolsKey){volumeSymbolsKey=key;closeVolumeSockets();volumeRetry.clear();volumeGeneration++;const generation=volumeGeneration;const chunk=25,total=Math.ceil(symbols.length/chunk);for(let i=0;i<total;i++)connectVolumeChunk(i,symbols.slice(i*chunk,(i+1)*chunk),generation);}
+  if(key!==volumeSymbolsKey){
+   volumeSymbolsKey=key;closeVolumeSockets();volumeRetry.clear();volumeGeneration++;
+   const generation=volumeGeneration,chunk=25,total=Math.ceil(symbols.length/chunk);
+   for(let i=0;i<total;i++)connectVolumeChunk(i,symbols.slice(i*chunk,(i+1)*chunk),generation);
+  }
   const generation=volumeGeneration,missing=symbols.filter(s=>!volumeSeeded.has(s));let ix=0;
-  await Promise.all(Array.from({length:10},async()=>{while(ix<missing.length&&generation===volumeGeneration){const s=missing[ix++];await seedVolumePair(s,generation);}}));
+  await Promise.all(Array.from({length:10},async()=>{while(ix<missing.length&&generation===volumeGeneration){const symbol=missing[ix++];await seedVolumePair(symbol,generation);}}));
  }
 
  const enabledTFs=()=>[...document.querySelectorAll('#oiuTfSelectors input:checked')].map(x=>x.value);
