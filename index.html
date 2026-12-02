@@ -1919,8 +1919,7 @@ updateUniverseControls();
 <section class="panel" id="oiUniversePanel">
  <div class="row" style="justify-content:space-between"><h2 style="font-size:18px;margin:0">24H OI UNIVERSE</h2><span class="status" id="oiuStatus">Ready · waiting to scan</span></div>
  <div class="oiu-controls">
-  <label class="status" for="oiuThreshold">24h USD OI increase above (%)</label><input id="oiuThreshold" type="number" min="0" step="0.1" value="5"><label class="status" for="oiuVolChangeMin">15m quote-volume increase minimum (USDT)</label><input id="oiuVolChangeMin" type="number" min="0" step="10000" value="500000" style="width:115px">
-  <label class="status" for="oiuMacdCandleLimit">MACD flip candle limit</label><input id="oiuMacdCandleLimit" type="number" min="1" max="100" step="1" value="5" style="width:70px">
+  <label class="status" for="oiuThreshold">24h USD OI increase above (%)</label><input id="oiuThreshold" type="number" min="0" step="0.1" value="5"><label class="status" for="oiuMacdCandleLimit">MACD flip candle limit</label><input id="oiuMacdCandleLimit" type="number" min="1" max="100" step="1" value="5" style="width:70px">
   <label class="status" for="oiuPriceChangeLimit">1m price change minimum (%) · symmetrical</label><input id="oiuPriceChangeLimit" type="number" min="0" max="20" step="0.1" value="0.2" style="width:78px">
   <label class="status" for="oiuRefresh">Refresh</label><select id="oiuRefresh"><option value="30000" selected>30 seconds</option><option value="60000">60 seconds</option><option value="120000">2 minutes</option><option value="300000">5 minutes</option></select>
   <button class="primary" type="button" id="oiuStart">Start</button><button class="stop" type="button" id="oiuStop" disabled>Stop</button><button type="button" id="oiuScanNow">Scan now</button><button type="button" id="oiuClear">Clear boxes</button><button type="button" id="oiuSaveSettings">Save settings</button>
@@ -2148,7 +2147,8 @@ updateUniverseControls();
   const eligible=new Set(info.symbols.filter(s=>s.status==='TRADING'&&s.contractType==='PERPETUAL'&&s.quoteAsset==='USDT'&&s.marginAsset==='USDT').map(s=>s.symbol));
   const minVol=2000000,threshold=Math.max(0,Number($('oiuThreshold').value)||5);
   const markMap=new Map(marks.map(x=>[x.symbol,{price:Number(x.markPrice),time:Number(x.time)}]));
-  const volumeCandidates=tickers.filter(t=>eligible.has(t.symbol)&&Number(t.quoteVolume)>=minVol).map(t=>t.symbol);await syncVolumeFeeds(volumeCandidates);const volumeMin=volumeThreshold();const symbols=volumeCandidates.filter(symbol=>{const delta=volumeDelta(symbol);return Number.isFinite(delta)&&delta>=volumeMin;});
+  // 15m volume-change prequalification is disabled pending validation of its rolling-window calculation.
+  const symbols=tickers.filter(t=>eligible.has(t.symbol)&&Number(t.quoteVolume)>=minVol).map(t=>t.symbol);
   const hits=[];let done=0,errors=0;
   await mapLimit(symbols,20,async symbol=>{
    try{
@@ -2159,12 +2159,12 @@ updateUniverseControls();
     let base=null;for(const x of samples){if(x.time<=target)base=x;else break;}
     if(!base||target-base.time>10*60*1000)throw new Error('24h baseline unavailable');
     const liveValue=qty*price,change=(liveValue-base.value)/base.value*100;
-    if(change>threshold)hits.push({symbol,change,liveValue,volumeDelta:volumeDelta(symbol),updated:time});
+    if(change>threshold)hits.push({symbol,change,liveValue,updated:time});
    }catch(e){errors++;}
    done++;if(done%25===0)$('oiuStatus').textContent='Building OI universe · '+done+'/'+symbols.length+' · '+hits.length+' qualifying';
   });
   universe=hits.sort((a,b)=>b.change-a.change);universeAt=Date.now();renderUniverse();
-  $('oiuStatus').textContent='OI universe updated · '+universe.length+' qualifying / '+symbols.length+' volume-qualified of '+volumeCandidates.length+' candidates · '+errors+' OI errors · '+stamp(Date.now());
+  $('oiuStatus').textContent='OI universe updated · '+universe.length+' qualifying of '+symbols.length+' eligible contracts · '+errors+' OI errors · '+stamp(Date.now());
  }
  function ema(values,period){const k=2/(period+1),out=[];let v=values[0];for(let i=0;i<values.length;i++){v=i===0?values[i]:values[i]*k+v*(1-k);out.push(v);}return out;}
  function calculateMacd(key){
