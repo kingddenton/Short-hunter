@@ -1919,7 +1919,7 @@ updateUniverseControls();
 <section class="panel" id="oiUniversePanel">
  <div class="row" style="justify-content:space-between"><h2 style="font-size:18px;margin:0">24H OI UNIVERSE</h2><span class="status" id="oiuStatus">Ready · waiting to scan</span></div>
  <div class="oiu-controls">
-  <label class="status" for="oiuThreshold">24h USD OI increase above (%)</label><input id="oiuThreshold" type="number" min="0" step="0.1" value="5"><label class="status" for="oiuVolumeGate5mMin">Rolling 5m volume minimum (USDT)</label><input id="oiuVolumeGate5mMin" type="number" min="0" step="50000" value="200000" style="width:105px"><label class="status" for="oiuVolumeGateMin">Rolling 15m volume minimum (USDT)</label><input id="oiuVolumeGateMin" type="number" min="0" step="50000" value="500000" style="width:105px"><label class="status" for="oiuMacdCandleLimit">MACD flip candle limit</label><input id="oiuMacdCandleLimit" type="number" min="1" max="100" step="1" value="5" style="width:70px">
+  <label class="status" for="oiuThreshold">24h USD OI increase above (%)</label><input id="oiuThreshold" type="number" min="0" step="0.1" value="5"><label class="status" for="oiuVolumeGate5mMin">Rolling 5m volume minimum (USDT)</label><input id="oiuVolumeGate5mMin" type="number" min="0" step="50000" value="200000" style="width:105px"><label class="status" for="oiuVolumeGateMin">Rolling 15m volume minimum (USDT)</label><input id="oiuVolumeGateMin" type="number" min="0" step="50000" value="500000" style="width:105px"><label class="status" for="oiuMacdCandleLimit">MACD flip candle limit</label><input id="oiuMacdCandleLimit" type="number" min="1" max="100" step="1" value="5" style="width:70px"><label class="status" for="oiuMacdDirectionFilter">MACD alert direction</label><select id="oiuMacdDirectionFilter"><option value="both" selected>Both</option><option value="bullish">Bullish only</option><option value="bearish">Bearish only</option></select>
   <label class="status" for="oiuPriceChangeLimit">Same-timeframe price change minimum (%) · symmetrical</label><input id="oiuPriceChangeLimit" type="number" min="0" max="20" step="0.1" value="0.2" style="width:78px">
   <label class="status" for="oiuRefresh">Refresh</label><select id="oiuRefresh"><option value="30000" selected>30 seconds</option><option value="60000">60 seconds</option><option value="120000">2 minutes</option><option value="300000">5 minutes</option></select>
   <button class="primary" type="button" id="oiuStart">Start</button><button class="stop" type="button" id="oiuStop" disabled>Stop</button><button type="button" id="oiuScanNow">Scan now</button><button type="button" id="oiuClear">Clear boxes</button><button type="button" id="oiuSaveSettings">Save settings</button>
@@ -2090,7 +2090,8 @@ updateUniverseControls();
    const card=document.querySelector('.oiu-card[data-tf="'+tf+'"]');if(!card)continue;
    // Apply the configured price-change minimum to this same timeframe's completed candle.
    const priceLimit=Math.max(0,Math.min(20,Number($('oiuPriceChangeLimit')?.value)||0));
-   const readings=selected.has(tf)?universe.map(coin=>({coin,macd:macdReadings.get(coin.symbol+'|'+tf),rsi:oiuRsiValue(coin.symbol,tf),priceChange:timeframePriceChange(coin.symbol,tf)})).filter(x=>x.macd&&x.macd.direction!=='NEUTRAL'&&x.macd.candleCount>=1&&x.macd.candleCount<=candleLimit&&Number.isFinite(x.rsi)&&x.priceChange!==null&&(x.macd.direction==='BULLISH'?x.priceChange>=priceLimit:x.priceChange<=-priceLimit)):[];
+   const directionFilter=$('oiuMacdDirectionFilter')?.value||'both';
+   const readings=selected.has(tf)?universe.map(coin=>({coin,macd:macdReadings.get(coin.symbol+'|'+tf),rsi:oiuRsiValue(coin.symbol,tf),priceChange:timeframePriceChange(coin.symbol,tf)})).filter(x=>x.macd&&x.macd.direction!=='NEUTRAL'&&(directionFilter==='both'||(directionFilter==='bullish'&&x.macd.direction==='BULLISH')||(directionFilter==='bearish'&&x.macd.direction==='BEARISH'))&&x.macd.candleCount>=1&&x.macd.candleCount<=candleLimit&&Number.isFinite(x.rsi)&&x.priceChange!==null&&(x.macd.direction==='BULLISH'?x.priceChange>=priceLimit:x.priceChange<=-priceLimit)):[];
    const pending=selected.has(tf)?universe.filter(coin=>!macdReadings.has(coin.symbol+'|'+tf)).length:0;
    const rows=readings.length?readings.map(x=>'<div class="oiu-alert '+(x.macd.direction==='BULLISH'?'bull':'bear')+'" style="display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:8px;white-space:nowrap;color:'+(x.macd.direction==='BULLISH'?'var(--green)':'var(--red)')+'"><strong>'+x.coin.symbol+'</strong><span>'+x.rsi.toFixed(2)+'</span><span class="status" title="Consecutive MACD histogram candles in the current direction">'+x.macd.candleCount+'/'+candleLimit+'</span></div>').join(''):'<div class="empty">None</div>';
    card.innerHTML='<h3>'+tf+' · MACD <span class="status">'+readings.length+'</span></h3>'+
@@ -2263,11 +2264,12 @@ updateUniverseControls();
  $('oiuVolumeGateMin').addEventListener('change',()=>{universeAt=0;if(running)scan(true);});
  $('oiuMacdCandleLimit').addEventListener('input',()=>renderBoxes());
  $('oiuPriceChangeLimit').addEventListener('input',()=>renderBoxes());
+ $('oiuMacdDirectionFilter').addEventListener('change',()=>renderBoxes());
   $('oiuRedMacd5mRsi').addEventListener('input',()=>renderBoxes());
   $('oiuRedMacd15mRsi').addEventListener('input',()=>renderBoxes());
  const OIU_SETTINGS_KEY='shortHunterOiUniverseSettings_v1';
  function saveOiuSettings(){
-  const settings={threshold:$('oiuThreshold').value,volumeGate5mMin:$('oiuVolumeGate5mMin').value,volumeGateMin:$('oiuVolumeGateMin').value,candleLimit:$('oiuMacdCandleLimit').value,priceLimit:$('oiuPriceChangeLimit').value,refresh:$('oiuRefresh').value,timeframes:enabledTFs(),redMacd5mRsi:$('oiuRedMacd5mRsi').value,redMacd15mRsi:$('oiuRedMacd15mRsi').value};
+  const settings={threshold:$('oiuThreshold').value,volumeGate5mMin:$('oiuVolumeGate5mMin').value,volumeGateMin:$('oiuVolumeGateMin').value,candleLimit:$('oiuMacdCandleLimit').value,priceLimit:$('oiuPriceChangeLimit').value,refresh:$('oiuRefresh').value,timeframes:enabledTFs(),redMacd5mRsi:$('oiuRedMacd5mRsi').value,redMacd15mRsi:$('oiuRedMacd15mRsi').value,macdDirectionFilter:$('oiuMacdDirectionFilter').value};
   try{localStorage.setItem(OIU_SETTINGS_KEY,JSON.stringify(settings));$('oiuStatus').textContent='24H OI Universe settings saved on this device · '+stamp(Date.now());}
   catch(error){$('oiuStatus').textContent='Could not save settings · '+String(error&&error.message||error);}
  }
@@ -2280,6 +2282,7 @@ updateUniverseControls();
    if(settings.volumeGateMin!==undefined)$('oiuVolumeGateMin').value=String(settings.volumeGateMin);
    if(settings.candleLimit!==undefined)$('oiuMacdCandleLimit').value=String(settings.candleLimit);
    if(settings.priceLimit!==undefined)$('oiuPriceChangeLimit').value=String(settings.priceLimit);
+   if(['both','bullish','bearish'].includes(settings.macdDirectionFilter))$('oiuMacdDirectionFilter').value=settings.macdDirectionFilter;
    if(settings.refresh!==undefined)$('oiuRefresh').value=String(settings.refresh);
     if(settings.redMacd5mRsi!==undefined)$('oiuRedMacd5mRsi').value=String(settings.redMacd5mRsi);
     if(settings.redMacd15mRsi!==undefined)$('oiuRedMacd15mRsi').value=String(settings.redMacd15mRsi);
