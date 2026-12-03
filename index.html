@@ -2086,12 +2086,10 @@ updateUniverseControls();
  function renderBoxes(){
   const selected=new Set(enabledTFs());
   const candleLimit=Math.max(1,Math.min(100,Math.floor(Number($('oiuMacdCandleLimit')?.value)||5)));
-  const priceLimit=Math.max(0,Math.min(20,Number($('oiuPriceChangeLimit')?.value)||0));
   for(const tf of TFS){
    const card=document.querySelector('.oiu-card[data-tf="'+tf+'"]');if(!card)continue;
-   const candidates=selected.has(tf)?universe.map(coin=>({coin,macd:macdReadings.get(coin.symbol+'|'+tf),priceChange:oneMinutePriceChange(coin.symbol),rsi:oiuRsiValue(coin.symbol,tf)})).filter(x=>x.macd&&x.macd.direction!=='NEUTRAL'&&x.macd.candleCount>=1&&x.macd.candleCount<=candleLimit&&Number.isFinite(x.rsi)):[];
-   // Keep the existing directional price-change qualification unchanged.
-   const readings=candidates.filter(x=>x.priceChange!==null&&(x.macd.direction==='BULLISH'?x.priceChange>=priceLimit:x.priceChange<=-priceLimit));
+   // Show the coin from its first qualifying completed MACD candle (1/5).
+   const readings=selected.has(tf)?universe.map(coin=>({coin,macd:macdReadings.get(coin.symbol+'|'+tf),rsi:oiuRsiValue(coin.symbol,tf)})).filter(x=>x.macd&&x.macd.direction!=='NEUTRAL'&&x.macd.candleCount>=1&&x.macd.candleCount<=candleLimit&&Number.isFinite(x.rsi)):[];
    const pending=selected.has(tf)?universe.filter(coin=>!macdReadings.has(coin.symbol+'|'+tf)).length:0;
    const rows=readings.length?readings.map(x=>'<div class="oiu-alert '+(x.macd.direction==='BULLISH'?'bull':'bear')+'" style="display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:8px;white-space:nowrap;color:'+(x.macd.direction==='BULLISH'?'var(--green)':'var(--red)')+'"><strong>'+x.coin.symbol+'</strong><span>'+x.rsi.toFixed(2)+'</span><span class="status" title="Consecutive MACD histogram candles in the current direction">'+x.macd.candleCount+'/'+candleLimit+'</span></div>').join(''):'<div class="empty">None</div>';
    card.innerHTML='<h3>'+tf+' · MACD <span class="status">'+readings.length+'</span></h3>'+
