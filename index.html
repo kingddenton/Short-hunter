@@ -129,11 +129,11 @@ body .alert-entry > .alert-change.change-neutral{
 
 
 .oiu-diagnostic{margin-top:18px}.oiu-diagnostic h3{font-size:15px;margin:0}.oiu-diag-summary{display:flex;gap:12px;flex-wrap:wrap;margin:8px 0;color:var(--muted);font-size:12px}.oiu-diag-table{width:100%;border-collapse:collapse;font-size:12px}.oiu-diag-table th,.oiu-diag-table td{text-align:left;padding:8px;border-top:1px solid var(--line);white-space:nowrap}.oiu-diag-table th{color:var(--muted)}.oiu-diag-tf{display:inline-block;margin:2px 4px 2px 0;padding:3px 6px;border:1px solid var(--line);border-radius:5px}.oiu-diag-tf.ok{color:var(--green);border-color:#286b56}.oiu-diag-tf.err{color:var(--red);border-color:#7d3944}
-</style>
+#coinSearchInput{margin-left:auto;width:min(340px,42vw);min-width:180px;background:#0b1020;color:var(--text);border:1px solid #3b5278;border-radius:8px;padding:10px 12px;font:inherit;outline:none}#coinSearchInput:focus{border-color:#5795ed;box-shadow:0 0 0 2px #245cba55}[data-coin-search-hidden="true"]{display:none!important}@media(max-width:560px){.app-tabs{flex-wrap:wrap}.app-tabs #coinSearchInput{order:3;width:100%;max-width:none;margin:2px 0 0}.app-tabs #coinSearchCount{margin-left:auto}}</style>
 </head>
 <body>
 <header><h1>SHORT HUNTER</h1></header>
-<nav class="app-tabs" aria-label="Scanner tabs"><button class="app-tab active" id="mainTabBtn" type="button">SHORT HUNTER</button><button class="app-tab" id="oiUniverseTabBtn" type="button">24H OI UNIVERSE</button></nav>
+<nav class="app-tabs" aria-label="Scanner tabs"><button class="app-tab active" id="mainTabBtn" type="button">SHORT HUNTER</button><button class="app-tab" id="oiUniverseTabBtn" type="button">24H OI UNIVERSE</button><input id="coinSearchInput" type="search" placeholder="Search coin (e.g. KORUUSDT)" aria-label="Search coins across Short Hunter" autocomplete="off"><span id="coinSearchCount" class="status" aria-live="polite"></span></nav>
 <main id="mainScannerView">
 <section class="panel controls">
  <div class="row">
@@ -2258,5 +2258,15 @@ updateUniverseControls();
 (()=>{const main=document.getElementById('mainScannerView'),oi=document.getElementById('oiSurgePanel'),oiTab=document.getElementById('oiUniversePanel'),a=document.getElementById('mainTabBtn'),b=document.getElementById('oiUniverseTabBtn');function show(which){const isOI=which==='oi';main.style.display=isOI?'none':'';if(oi)oi.style.display=isOI?'none':'';oiTab.style.display=isOI?'block':'none';a.classList.toggle('active',!isOI);b.classList.toggle('active',isOI);window.scrollTo({top:0,behavior:'instant'});}a.addEventListener('click',()=>show('main'));b.addEventListener('click',()=>show('oi'));})();
 </script>
 
+<script>
+(()=>{
+ const input=document.getElementById('coinSearchInput'),count=document.getElementById('coinSearchCount');if(!input)return;
+ const itemSelector='.alert-entry,.ema-alert-row,.monitor-alert-row,.rsi-compact-item,.rsi-monitor-row,.monitor-coin,.oiu-red-macd-row,.oiu-volume-row';
+ const isCoinRow=el=>{if(el.matches(itemSelector))return true;if(el.tagName!=='TR')return false;const first=el.cells&&el.cells[0]?el.cells[0].textContent.trim():'';return /^[A-Z0-9._-]{2,}(USDT|USDC|BUSD|BTC|ETH)$/i.test(first);};
+ function apply(){const q=input.value.trim().toUpperCase();let shown=0;document.querySelectorAll(itemSelector+',tr').forEach(el=>{if(!isCoinRow(el))return;const match=!q||el.textContent.toUpperCase().includes(q);el.dataset.coinSearchHidden=match?'false':'true';if(match)shown++;});count.textContent=q?(shown+' match'+(shown===1?'':'es')):'';}
+ input.addEventListener('input',apply);document.addEventListener('click',e=>{if(e.target.closest('#mainTabBtn,#oiUniverseTabBtn'))requestAnimationFrame(apply);});
+ let queued=false;const observer=new MutationObserver(()=>{if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;apply();});});observer.observe(document.body,{childList:true,subtree:true,characterData:true});
+})();
+</script>
 </body>
 </html>
