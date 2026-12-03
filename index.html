@@ -2083,20 +2083,6 @@ updateUniverseControls();
   const status=$('oiuRedMacdStatus');
   if(status)status.textContent=universe.length+' coins in 24H OI universe · completed candles · (MACD red OR same-timeframe ST red) + RSI(14)';
  }
- function renderRedMacdMonitor(){
-  for(const tf of RED_MACD_TFS){
-   const target=$('oiuRedMacd'+tf),count=$('oiuRedMacd'+tf+'Count');
-   if(!target||!count)continue;
-   const threshold=Math.max(0,Math.min(100,Number($('oiuRedMacd'+tf+'Rsi')?.value??55)));
-   const rows=universe.map(coin=>({symbol:coin.symbol,macd:macdReadings.get(coin.symbol+'|'+tf),rsi:oiuRsiValue(coin.symbol,tf)}))
-    .filter(x=>x.macd&&x.macd.direction==='BEARISH'&&Number.isFinite(x.rsi)&&x.rsi>=threshold)
-    .sort((a,b)=>a.macd.histogram-b.macd.histogram);
-   count.textContent=String(rows.length);
-   target.innerHTML=rows.length?rows.map(x=>'<div class="oiu-red-macd-row"><strong>'+x.symbol+'</strong><span class="oiu-red-macd-value">RSI '+x.rsi.toFixed(1)+' · '+Number(x.macd.histogram).toFixed(8)+'</span></div>').join(''):'<div class="empty">No coins meet red '+tf+' MACD + RSI ≥ '+threshold+'</div>';
-  }
-  const status=$('oiuRedMacdStatus');
-  if(status)status.textContent=universe.length+' coins in 24H OI universe · completed candles · MACD 12,26,9 + RSI(14)';
- }
  function renderBoxes(){
   const selected=new Set(enabledTFs());
   const candleLimit=Math.max(1,Math.min(100,Math.floor(Number($('oiuMacdCandleLimit')?.value)||5)));
