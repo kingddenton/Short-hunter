@@ -1919,12 +1919,12 @@ updateUniverseControls();
 <section class="panel" id="oiUniversePanel">
  <div class="row" style="justify-content:space-between"><h2 style="font-size:18px;margin:0">24H OI UNIVERSE</h2><span class="status" id="oiuStatus">Ready · waiting to scan</span></div>
  <div class="oiu-controls">
-  <label class="status" for="oiuThreshold">24h USD OI increase above (%)</label><input id="oiuThreshold" type="number" min="0" step="0.1" value="5"><label class="status" for="oiuVolumeGateMin">Rolling 15m volume minimum (USDT)</label><input id="oiuVolumeGateMin" type="number" min="0" step="50000" value="500000" style="width:115px"><label class="status" for="oiuMacdCandleLimit">MACD flip candle limit</label><input id="oiuMacdCandleLimit" type="number" min="1" max="100" step="1" value="5" style="width:70px">
+  <label class="status" for="oiuThreshold">24h USD OI increase above (%)</label><input id="oiuThreshold" type="number" min="0" step="0.1" value="5"><label class="status" for="oiuVolumeGate5mMin">Rolling 5m volume minimum (USDT)</label><input id="oiuVolumeGate5mMin" type="number" min="0" step="50000" value="200000" style="width:105px"><label class="status" for="oiuVolumeGateMin">Rolling 15m volume minimum (USDT)</label><input id="oiuVolumeGateMin" type="number" min="0" step="50000" value="500000" style="width:105px"><label class="status" for="oiuMacdCandleLimit">MACD flip candle limit</label><input id="oiuMacdCandleLimit" type="number" min="1" max="100" step="1" value="5" style="width:70px">
   <label class="status" for="oiuPriceChangeLimit">1m price change minimum (%) · symmetrical</label><input id="oiuPriceChangeLimit" type="number" min="0" max="20" step="0.1" value="0.2" style="width:78px">
   <label class="status" for="oiuRefresh">Refresh</label><select id="oiuRefresh"><option value="30000" selected>30 seconds</option><option value="60000">60 seconds</option><option value="120000">2 minutes</option><option value="300000">5 minutes</option></select>
   <button class="primary" type="button" id="oiuStart">Start</button><button class="stop" type="button" id="oiuStop" disabled>Stop</button><button type="button" id="oiuScanNow">Scan now</button><button type="button" id="oiuClear">Clear boxes</button><button type="button" id="oiuSaveSettings">Save settings</button>
  </div>
- <div class="note">Qualify active Binance USDⓈ-M USDT-margined contracts with 24h USD OI increase strictly above the editable threshold, at least $2m 24h quote volume, and live rolling 15m quote volume at or above the editable gate. The gate uses the same aggTrade rolling buckets shown in the diagnostic; the completed-1m reference is for comparison only. MACD (12,26,9) on the latest completed candle sorts each qualifying coin into bullish or bearish lists independently for each enabled timeframe. A coin appears from candle 1 of a new MACD flip and remains through the editable candle limit; it is removed when its count exceeds that limit. A new flip starts a fresh count. MACD does not change OI universe membership.</div>
+ <div class="note">Qualify active Binance USDⓈ-M USDT-margined contracts with 24h USD OI increase strictly above the editable threshold, at least $2m 24h quote volume, and both live rolling 5m and 15m quote volume at or above their independently editable gates. Both gates use the same aggTrade rolling buckets shown in the diagnostic; the completed-1m reference is for comparison only. MACD (12,26,9) on the latest completed candle sorts each qualifying coin into bullish or bearish lists independently for each enabled timeframe. A coin appears from candle 1 of a new MACD flip and remains through the editable candle limit; it is removed when its count exceeds that limit. A new flip starts a fresh count. MACD does not change OI universe membership.</div>
  <div class="status" id="oiuMacdStatus">REST MACD 12,26,9 · waiting for first scan</div>
  <section class="panel" id="oiuVolumeDiagnostic" style="margin:12px 0;padding:12px;border-color:#5b6d91">
 <div class="row" style="justify-content:space-between;align-items:center"><strong>LIVE ROLLING QUOTE VOLUME DIAGNOSTIC</strong><strong id="oiuVolumeState" style="color:#ffc078">STOPPED</strong></div>
@@ -2093,11 +2093,9 @@ updateUniverseControls();
   const eligible=new Set(info.symbols.filter(s=>s.status==='TRADING'&&s.quoteAsset==='USDT'&&s.marginAsset==='USDT').map(s=>s.symbol));
   const minVol=2000000,threshold=Math.max(0,Number($('oiuThreshold').value)||5);
   const markMap=new Map(marks.map(x=>[x.symbol,{price:Number(x.markPrice),time:Number(x.time)}]));
-  const eligibleTickers=tickers.filter(t=>eligible.has(t.symbol)&&Number(t.quoteVolume)>=minVol);volumeDiagSymbols=eligibleTickers.map(t=>t.symbol).sort();volumeDiagQuoteVol=new Map(eligibleTickers.map(t=>[t.symbol,Number(t.quoteVolume)||0]));const symbols=volumeDiagSymbols;
-  // Seed the diagnostic feed before OI screening; gate reads the exact same rolling buckets as its table.
-  if(running)await syncVolumeDiagnosticFeeds(symbols);
-  const volumeGateMin=Math.max(0,Number($('oiuVolumeGateMin').value)||0),volumeCutoff=Date.now()-15*60000;
-  const volumeQualified=new Set(symbols.filter(symbol=>{const x=volumeCandles.get(symbol);if(!x||!x.seeded)return false;let total=0;for(const [sec,quote] of x.buckets)if(sec>=volumeCutoff)total+=quote;return total>=volumeGateMin;}));
+  const eligibleTickers=tickers.filter(t=>eligible.has(t.symbol)&&Number(t.quoteVolume)>=minVol);
+  const symbols=eligibleTickers.map(t=>t.symbol).sort();
+  const quoteVolumeMap=new Map(eligibleTickers.map(t=>[t.symbol,Number(t.quoteVolume)||0]));
   const hits=[];let done=0,errors=0;
   await mapLimit(symbols,20,async symbol=>{
    try{
@@ -2108,12 +2106,26 @@ updateUniverseControls();
     let base=null;for(const x of samples){if(x.time<=target)base=x;else break;}
     if(!base||target-base.time>10*60*1000)throw new Error('24h baseline unavailable');
     const liveValue=qty*price,change=(liveValue-base.value)/base.value*100;
-    if(change>threshold&&volumeQualified.has(symbol))hits.push({symbol,change,liveValue,updated:time});
+    if(change>threshold)hits.push({symbol,change,liveValue,updated:time});
    }catch(e){errors++;}
    done++;if(done%25===0)$('oiuStatus').textContent='Building OI universe · '+done+'/'+symbols.length+' · '+hits.length+' qualifying';
   });
-  universe=hits.sort((a,b)=>b.change-a.change);universeAt=Date.now();renderUniverse();
-  $('oiuStatus').textContent='OI universe updated · '+universe.length+' qualifying of '+symbols.length+' eligible contracts · '+errors+' OI errors · '+stamp(Date.now());
+  // The diagnostic universe starts only after both upstream checks: 24h quote volume and 24h OI increase.
+  const oiQualified=hits.sort((a,b)=>b.change-a.change);
+  volumeDiagSymbols=oiQualified.map(x=>x.symbol);
+  volumeDiagQuoteVol=quoteVolumeMap;
+  if(running)await syncVolumeDiagnosticFeeds(volumeDiagSymbols);
+  const volumeGate5mMin=Math.max(0,Number($('oiuVolumeGate5mMin').value)||0);
+  const volumeGate15mMin=Math.max(0,Number($('oiuVolumeGateMin').value)||0);
+  const volumeNow=Date.now();
+  const volumeQualified=new Set(volumeDiagSymbols.filter(symbol=>{
+   const x=volumeCandles.get(symbol);if(!x||!x.seeded)return false;
+   let total5m=0,total15m=0;
+   for(const [sec,quote] of x.buckets){if(sec>=volumeNow-5*60000)total5m+=quote;if(sec>=volumeNow-15*60000)total15m+=quote;}
+   return total5m>=volumeGate5mMin&&total15m>=volumeGate15mMin;
+  }));
+  universe=oiQualified.filter(x=>volumeQualified.has(x.symbol));universeAt=Date.now();renderVolumeDiagnostic();renderUniverse();
+  $('oiuStatus').textContent='OI universe updated · '+universe.length+' passed both rolling-volume gates of '+oiQualified.length+' OI-qualified contracts · '+symbols.length+' initial eligible · '+errors+' OI errors · '+stamp(Date.now());
  }
  function ema(values,period){const k=2/(period+1),out=[];let v=values[0];for(let i=0;i<values.length;i++){v=i===0?values[i]:values[i]*k+v*(1-k);out.push(v);}return out;}
  function calculateMacd(key){
@@ -2227,6 +2239,7 @@ updateUniverseControls();
  $('oiuClear').onclick=()=>{universe=[];universeAt=0;stopVolumeFeeds();stopMacdSockets();macdSymbolsKey='';macdReadings.clear();macdCandles.clear();macdSeeded.clear();macdSubscribedCoins=0;macdSubscribedTfCount=0;macdPlannedConnections=0;renderUniverse();$('oiuStatus').textContent='Boxes cleared · scan to rebuild the 24h OI universe';};
  document.querySelectorAll('#oiuTfSelectors input').forEach(el=>el.addEventListener('change',()=>{macdSymbolsKey='';if(running)syncMacdFeeds();else renderBoxes();}));
  $('oiuThreshold').addEventListener('change',()=>{universeAt=0;if(running)scan(true);});
+ $('oiuVolumeGate5mMin').addEventListener('change',()=>{universeAt=0;if(running)scan(true);});
  $('oiuVolumeGateMin').addEventListener('change',()=>{universeAt=0;if(running)scan(true);});
  $('oiuMacdCandleLimit').addEventListener('input',()=>renderBoxes());
  $('oiuPriceChangeLimit').addEventListener('input',()=>renderBoxes());
@@ -2234,7 +2247,7 @@ updateUniverseControls();
   $('oiuRedMacd15mRsi').addEventListener('input',()=>renderBoxes());
  const OIU_SETTINGS_KEY='shortHunterOiUniverseSettings_v1';
  function saveOiuSettings(){
-  const settings={threshold:$('oiuThreshold').value,volumeGateMin:$('oiuVolumeGateMin').value,candleLimit:$('oiuMacdCandleLimit').value,priceLimit:$('oiuPriceChangeLimit').value,refresh:$('oiuRefresh').value,timeframes:enabledTFs(),redMacd5mRsi:$('oiuRedMacd5mRsi').value,redMacd15mRsi:$('oiuRedMacd15mRsi').value};
+  const settings={threshold:$('oiuThreshold').value,volumeGate5mMin:$('oiuVolumeGate5mMin').value,volumeGateMin:$('oiuVolumeGateMin').value,candleLimit:$('oiuMacdCandleLimit').value,priceLimit:$('oiuPriceChangeLimit').value,refresh:$('oiuRefresh').value,timeframes:enabledTFs(),redMacd5mRsi:$('oiuRedMacd5mRsi').value,redMacd15mRsi:$('oiuRedMacd15mRsi').value};
   try{localStorage.setItem(OIU_SETTINGS_KEY,JSON.stringify(settings));$('oiuStatus').textContent='24H OI Universe settings saved on this device · '+stamp(Date.now());}
   catch(error){$('oiuStatus').textContent='Could not save settings · '+String(error&&error.message||error);}
  }
@@ -2243,6 +2256,7 @@ updateUniverseControls();
    const raw=localStorage.getItem(OIU_SETTINGS_KEY);if(!raw)return;
    const settings=JSON.parse(raw);if(!settings||typeof settings!=='object')return;
    if(settings.threshold!==undefined)$('oiuThreshold').value=String(settings.threshold);
+   if(settings.volumeGate5mMin!==undefined)$('oiuVolumeGate5mMin').value=String(settings.volumeGate5mMin);
    if(settings.volumeGateMin!==undefined)$('oiuVolumeGateMin').value=String(settings.volumeGateMin);
    if(settings.candleLimit!==undefined)$('oiuMacdCandleLimit').value=String(settings.candleLimit);
    if(settings.priceLimit!==undefined)$('oiuPriceChangeLimit').value=String(settings.priceLimit);
