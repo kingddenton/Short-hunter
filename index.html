@@ -2084,7 +2084,7 @@ updateUniverseControls();
    target.innerHTML=rows.length?rows.map(x=>'<div class="oiu-red-macd-row"><strong>'+x.symbol+'</strong><span class="oiu-red-macd-value">RSI '+x.rsi.toFixed(1)+' · '+(x.macdRed?'MACD RED':'')+(x.macdRed&&x.stRed?' + ':'')+(x.stRed?'ST RED':'')+'</span></div>').join(''):'<div class="empty">No coins meet (red '+tf+' MACD OR red '+tf+' ST) + RSI ≥ '+threshold+'</div>';
   }
   const status=$('oiuRedMacdStatus');
-  if(status)status.textContent=universe.length+' coins in 24H OI universe · completed candles · (MACD red OR same-timeframe ST red) + RSI(14)';
+  if(status)status.textContent=redMacdCoins.length+' monitored coins · '+($('oiuRedMacdRequireOi').checked?'24H OI gate ON':'24H OI gate OFF')+' · completed candles · (MACD red OR same-timeframe ST red) + RSI(14)';
  }
  function renderBoxes(){
   const selected=new Set(enabledTFs());
