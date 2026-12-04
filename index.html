@@ -2329,14 +2329,22 @@ updateUniverseControls();
    // Preserve the existing live MACD WebSocket architecture.
    for(let i=0;i<total;i++)connectMacdChunk(i,symbols.slice(i*chunkSize,(i+1)*chunkSize),nextGeneration);
    renderBoxes();
-   const needed=symbols.flatMap(symbol=>tfs.map(tf=>({symbol,tf}))).filter(x=>!macdSeeded.has(x.symbol+'|'+x.tf));
-   let seedIndex=0;
-   void Promise.all(Array.from({length:6},async()=>{while(seedIndex<needed.length&&running&&nextGeneration===macdGeneration){const item=needed[seedIndex++];await seedMacdPair(item.symbol,item.tf,nextGeneration);}}));
+   queueMissingMacdSeeds(symbols,tfs,nextGeneration);
   }else if(!macdSockets.size&&symbols.length&&running){
    const nextGeneration=macdGeneration,chunkSize=25,total=Math.ceil(symbols.length/chunkSize);
    macdSubscribedCoins=symbols.length;macdSubscribedTfCount=tfs.length;macdPlannedConnections=total;renderWsDiagnostic();
    for(let i=0;i<total;i++)connectMacdChunk(i,symbols.slice(i*chunkSize,(i+1)*chunkSize),nextGeneration);
+   queueMissingMacdSeeds(symbols,tfs,nextGeneration);
+  }else if(running&&symbols.length){
+   // Retry failed/missing REST history seeds on every universe refresh.
+   queueMissingMacdSeeds(symbols,tfs,macdGeneration);
   }
+ }
+ function queueMissingMacdSeeds(symbols,tfs,generation){
+  const needed=symbols.flatMap(symbol=>tfs.map(tf=>({symbol,tf}))).filter(x=>!macdSeeded.has(x.symbol+'|'+x.tf)&&!macdSeedInFlight.has(generation+'|'+x.symbol+'|'+x.tf));
+  if(!needed.length)return;
+  let seedIndex=0;
+  void Promise.all(Array.from({length:6},async()=>{while(seedIndex<needed.length&&running&&generation===macdGeneration){const item=needed[seedIndex++];await seedMacdPair(item.symbol,item.tf,generation);}}));
  }
  async function scan(forceUniverse=false){
   if(busy)return;busy=true;
