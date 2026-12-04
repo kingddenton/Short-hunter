@@ -2302,8 +2302,9 @@ updateUniverseControls();
   $('oiuRedMacd5mRsi').addEventListener('input',()=>renderBoxes());
   $('oiuRedMacd15mRsi').addEventListener('input',()=>renderBoxes());
  const OIU_SETTINGS_KEY='shortHunterOiUniverseSettings_v1';
+ const OIU_RSI_FILTER_TFS=['1m','3m','5m','15m','30m','1h','4h','6h'];
  function saveOiuSettings(){
-  const settings={redMacdRequireOi:$('oiuRedMacdRequireOi').checked,macdRequireOi:$('oiuMacdRequireOi').checked,threshold:$('oiuThreshold').value,volumeGate5mMin:$('oiuVolumeGate5mMin').value,volumeGateMin:$('oiuVolumeGateMin').value,candleLimit:$('oiuMacdCandleLimit').value,maxDisplayMinutes:$('oiuMacdMaxDisplayMinutes').value,priceLimit:$('oiuPriceChangeLimit').value,refresh:$('oiuRefresh').value,timeframes:enabledTFs(),rsiFilters:Object.fromEntries(TFS.map(tf=>[tf,{min:$('oiuRsiMin_'+tf).value,max:$('oiuRsiMax_'+tf).value}])),redMacd5mRsi:$('oiuRedMacd5mRsi').value,redMacd15mRsi:$('oiuRedMacd15mRsi').value,macdDirectionFilter:$('oiuMacdDirectionFilter').value,bearishRsiThreshold:$('oiuBearishRsiThreshold').value,bullishRsiThreshold:$('oiuBullishRsiThreshold').value,bull15mStEnabled:$('oiuBull15mStEnabled').checked,bull15mMacdEnabled:$('oiuBull15mMacdEnabled').checked,bull15mMacdMaxCandles:$('oiuBull15mMacdMaxCandles').value};
+  const settings={redMacdRequireOi:$('oiuRedMacdRequireOi').checked,macdRequireOi:$('oiuMacdRequireOi').checked,threshold:$('oiuThreshold').value,volumeGate5mMin:$('oiuVolumeGate5mMin').value,volumeGateMin:$('oiuVolumeGateMin').value,candleLimit:$('oiuMacdCandleLimit').value,maxDisplayMinutes:$('oiuMacdMaxDisplayMinutes').value,priceLimit:$('oiuPriceChangeLimit').value,refresh:$('oiuRefresh').value,timeframes:enabledTFs(),rsiFilters:Object.fromEntries(OIU_RSI_FILTER_TFS.map(tf=>[tf,{min:$('oiuRsiMin_'+tf).value,max:$('oiuRsiMax_'+tf).value}])),redMacd5mRsi:$('oiuRedMacd5mRsi').value,redMacd15mRsi:$('oiuRedMacd15mRsi').value,macdDirectionFilter:$('oiuMacdDirectionFilter').value,bearishRsiThreshold:$('oiuBearishRsiThreshold').value,bullishRsiThreshold:$('oiuBullishRsiThreshold').value,bull15mStEnabled:$('oiuBull15mStEnabled').checked,bull15mMacdEnabled:$('oiuBull15mMacdEnabled').checked,bull15mMacdMaxCandles:$('oiuBull15mMacdMaxCandles').value};
   try{localStorage.setItem(OIU_SETTINGS_KEY,JSON.stringify(settings));$('oiuStatus').textContent='24H OI Universe settings saved on this device · '+stamp(Date.now());}
   catch(error){$('oiuStatus').textContent='Could not save settings · '+String(error&&error.message||error);}
  }
@@ -2328,11 +2329,12 @@ updateUniverseControls();
    if(settings.refresh!==undefined)$('oiuRefresh').value=String(settings.refresh);
     if(settings.redMacd5mRsi!==undefined)$('oiuRedMacd5mRsi').value=String(settings.redMacd5mRsi);
     if(settings.redMacd15mRsi!==undefined)$('oiuRedMacd15mRsi').value=String(settings.redMacd15mRsi);
-   if(settings.rsiFilters&&typeof settings.rsiFilters==='object')for(const tf of TFS){const f=settings.rsiFilters[tf];if(f){if(f.min!==undefined)$('oiuRsiMin_'+tf).value=String(f.min);if(f.max!==undefined)$('oiuRsiMax_'+tf).value=String(f.max);}}
+   if(settings.rsiFilters&&typeof settings.rsiFilters==='object')for(const tf of OIU_RSI_FILTER_TFS){const f=settings.rsiFilters[tf];if(f){const minEl=$('oiuRsiMin_'+tf),maxEl=$('oiuRsiMax_'+tf);if(minEl&&f.min!==undefined)minEl.value=String(f.min);if(maxEl&&f.max!==undefined)maxEl.value=String(f.max);}}
    if(Array.isArray(settings.timeframes))document.querySelectorAll('#oiuTfSelectors input').forEach(el=>el.checked=settings.timeframes.includes(el.value));
   }catch(error){}
  }
  $('oiuSaveSettings').addEventListener('click',saveOiuSettings);
+ document.querySelectorAll('#oiuRsiFilters input').forEach(el=>el.addEventListener('change',saveOiuSettings));
  loadOiuSettings();
  renderUniverse();
 })();
