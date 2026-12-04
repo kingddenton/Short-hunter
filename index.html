@@ -1978,6 +1978,18 @@ updateUniverseControls();
  </div>
  <div class="row" style="justify-content:space-between;margin-top:18px"><h3 style="font-size:15px;margin:0">BULLISH / BEARISH 24H OI UNIVERSES</h3><span class="status" id="oiuUniverseCount">0 coins</span></div>
  <div style="overflow-x:auto"><table class="oiu-universe-table"><thead><tr><th>Coin</th><th>Side</th><th>24h USD OI change</th><th>Live USD OI</th><th>Updated</th></tr></thead><tbody id="oiuUniverseRows"><tr><td colspan="4" class="empty">Start the monitor to build the universe.</td></tr></tbody></table></div>
+ <div class="oiu-directional-diagnostics" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;margin-top:16px">
+  <details class="panel" open style="margin:0;padding:12px;border-color:#267b55">
+   <summary style="cursor:pointer;font-weight:800;color:var(--green)">BULLISH QUALIFIED COINS · <span id="oiuBullDiagCount">0</span></summary>
+   <div class="note" id="oiuBullDiagRule">Positive 24h USD OI change and rolling volume requirements.</div>
+   <div style="max-height:300px;overflow:auto"><table class="oiu-universe-table"><thead><tr><th>Coin</th><th>24h OI Δ</th><th>24h quote vol</th><th>Rolling 5m</th><th>Rolling 15m</th></tr></thead><tbody id="oiuBullDiagRows"><tr><td colspan="5" class="empty">Waiting for universe scan.</td></tr></tbody></table></div>
+  </details>
+  <details class="panel" open style="margin:0;padding:12px;border-color:#9a4545">
+   <summary style="cursor:pointer;font-weight:800;color:var(--red)">BEARISH QUALIFIED COINS · <span id="oiuBearDiagCount">0</span></summary>
+   <div class="note" id="oiuBearDiagRule">Negative 24h USD OI change and rolling volume requirements.</div>
+   <div style="max-height:300px;overflow:auto"><table class="oiu-universe-table"><thead><tr><th>Coin</th><th>24h OI Δ</th><th>24h quote vol</th><th>Rolling 5m</th><th>Rolling 15m</th></tr></thead><tbody id="oiuBearDiagRows"><tr><td colspan="5" class="empty">Waiting for universe scan.</td></tr></tbody></table></div>
+  </details>
+ </div>
 </section>
 </section>
 <script>
@@ -2012,7 +2024,7 @@ updateUniverseControls();
   }
   async function seedVolumeHistory(symbols,generation){const seedNow=Date.now(),currentMinute=Math.floor(seedNow/60000)*60000;await mapLimit(symbols,20,async symbol=>{try{const candles=await get(BASE+'/fapi/v1/klines?symbol='+symbol+'&interval=1m&limit=31');if(generation!==volumeGeneration||!running)return;let x=volumeCandles.get(symbol);if(!x){x={buckets:new Map(),startedAt:seedNow,updatedAt:seedNow,lastTradeAt:0,seeded:false,reference:{}};volumeCandles.set(symbol,x);}for(const k of candles){const open=Number(k[0]),close=Number(k[6]),quote=Number(k[7]);if(open<currentMinute&&open>=seedNow-30*60000&&Number.isFinite(quote))x.buckets.set(open,quote);}x.reference={};for(const mins of [5,15,30]){let total=0;for(const k of candles){const close=Number(k[6]),quote=Number(k[7]);if(close<seedNow&&close>=seedNow-mins*60000&&Number.isFinite(quote))total+=quote;}x.reference[mins]=total;}x.referenceAt=seedNow;x.seeded=true;x.updatedAt=Date.now();}catch(e){const x=volumeCandles.get(symbol);if(x)x.seeded=false;}});if(generation===volumeGeneration){$('oiuVolumeReferenceAt').textContent=stamp(seedNow);renderVolumeDiagnostic();}}
   function syncVolumeDiagnosticFeeds(symbols){const key=symbols.join(',');if(key===volumeSymbolsKey&&volumeSockets.size)return volumeSeedPromise;closeVolumeSockets();volumeRetry.clear();volumeCandles.clear();volumeSymbolsKey=key;volumeGeneration++;if(!symbols.length){volumeSeedPromise=Promise.resolve();renderVolumeDiagnostic();return volumeSeedPromise;}const gen=volumeGeneration;for(let i=0;i<symbols.length;i+=100)connectVolumeChunk(i/100,symbols.slice(i,i+100),gen);volumeSeedPromise=seedVolumeHistory(symbols,gen);renderVolumeDiagnostic();return volumeSeedPromise;}
-  setInterval(renderVolumeDiagnostic,1000);
+  setInterval(()=>{renderVolumeDiagnostic();renderDirectionalQualificationDiagnostics();},1000);
   const enabledTFs=()=>[...document.querySelectorAll('#oiuTfSelectors input:checked')].map(x=>x.value);
  const mapLimit=async(items,limit,fn)=>{let i=0;await Promise.all(Array.from({length:Math.min(limit,items.length)},async()=>{while(i<items.length){const item=items[i++];await fn(item);}}));};
  function renderWsDiagnostic(){
@@ -2113,11 +2125,29 @@ updateUniverseControls();
   renderRedMacdMonitor();
   renderWsDiagnostic();
  }
+ function renderDirectionalQualificationDiagnostics(){
+  const now=Date.now();
+  const total=(symbol,mins)=>{const x=volumeCandles.get(symbol);if(!x||!x.seeded)return null;let sum=0;for(const [sec,quote] of x.buckets)if(sec>=now-mins*60000)sum+=quote;return sum;};
+  const threshold=Math.max(0,Number($('oiuThreshold')?.value)||5);
+  const min5=Math.max(0,Number($('oiuVolumeGate5mMin')?.value)||0),min15=Math.max(0,Number($('oiuVolumeGateMin')?.value)||0);
+  const render=(items,countId,rowsId)=>{
+   $(countId).textContent=String(items.length);
+   $(rowsId).innerHTML=items.length?items.slice().sort((a,b)=>Math.abs(b.change)-Math.abs(a.change)).map(x=>{
+    const v5=total(x.symbol,5),v15=total(x.symbol,15),v24=volumeDiagQuoteVol.get(x.symbol)||0;
+    const show=v=>v===null?'Waiting':fmt(v);
+    return '<tr><td><strong>'+x.symbol+'</strong></td><td style="font-weight:800;color:'+(x.change>=0?'var(--green)':'var(--red)')+'">'+pct(x.change)+'</td><td>'+fmt(v24)+'</td><td>'+show(v5)+'</td><td>'+show(v15)+'</td></tr>';
+   }).join(''):'<tr><td colspan="5" class="empty">No coins currently qualify.</td></tr>';
+  };
+  $('oiuBullDiagRule').textContent='24h USD OI change > +'+threshold+'% · rolling 5m volume ≥ '+fmt(min5)+' USDT · rolling 15m volume ≥ '+fmt(min15)+' USDT · 24h quote volume ≥ 2,000,000 USDT';
+  $('oiuBearDiagRule').textContent='24h USD OI change < −'+threshold+'% · rolling 5m volume ≥ '+fmt(min5)+' USDT · rolling 15m volume ≥ '+fmt(min15)+' USDT · 24h quote volume ≥ 2,000,000 USDT';
+  render(universe,'oiuBullDiagCount','oiuBullDiagRows');
+  render(bearishUniverse,'oiuBearDiagCount','oiuBearDiagRows');
+ }
  function renderUniverse(){
   const all=[...universe.map(x=>({...x,side:'BULLISH'})),...bearishUniverse.map(x=>({...x,side:'BEARISH'}))].sort((a,b)=>a.side.localeCompare(b.side)||Math.abs(b.change)-Math.abs(a.change));
   $('oiuUniverseCount').textContent=universe.length+' bullish · '+bearishUniverse.length+' bearish';
   $('oiuUniverseRows').innerHTML=all.length?all.map(x=>'<tr><td><strong>'+x.symbol+'</strong></td><td style="color:'+(x.side==='BULLISH'?'var(--green)':'var(--red)')+';font-weight:800">'+x.side+'</td><td style="color:'+(x.change>=0?'var(--green)':'var(--red)')+';font-weight:800">'+pct(x.change)+'</td><td>'+fmt(x.liveValue)+'</td><td>'+stamp(x.updated)+'</td></tr>').join(''):'<tr><td colspan="5" class="empty">No coins currently meet either 24h OI threshold.</td></tr>';
-  renderBoxes();
+  renderBoxes();renderDirectionalQualificationDiagnostics();
  }
  function updateFeatureUniverses(){
   const macdNeedsOi=$('oiuMacdRequireOi').checked;
