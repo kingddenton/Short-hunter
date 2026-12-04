@@ -991,7 +991,7 @@ async function processMacdZeroCrossCandles(symbol,tf,candles){
     const fetched=await getJson(BASE+'/fapi/v1/klines?symbol='+encodeURIComponent(symbol)+'&interval='+priceTf+'&limit=10');
     const old=candleCache.get(symbol+'|'+priceTf)||[],merged=new Map(old.map(row=>[Number(row[0]),row]));
     for(const row of fetched)merged.set(Number(row[0]),row);
-    const combined=[...merged.values()].sort((a,b)=>Number(a[0])-Number(b[0])).slice(-120);
+    const combined=[...merged.values()].sort((a,b)=>Number(a[0])-Number(b[0])).slice(-80);
     candleCache.set(symbol+'|'+priceTf,combined);
     rows=combined.filter(row=>Number(row[6])<=eventTime);
    }catch(error){continue;}
@@ -2266,9 +2266,13 @@ updateUniverseControls();
   const key=symbol+'|'+tf,flightKey=generation+'|'+key;if(macdSeeded.has(key)||macdSeedInFlight.has(flightKey))return;
   macdSeedInFlight.add(flightKey);renderWsDiagnostic();
   try{
-   const response=await fetch(BASE+'/fapi/v1/klines?symbol='+encodeURIComponent(symbol)+'&interval='+tf+'&limit=100',{cache:'no-store'});
-   if(!response.ok)throw new Error('Binance HTTP '+response.status);
-   const rows=await response.json();
+   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
+   let response,rows;
+   try{
+    response=await fetch(BASE+'/fapi/v1/klines?symbol='+encodeURIComponent(symbol)+'&interval='+tf+'&limit=60',{cache:'no-store',signal:controller.signal});
+    if(!response.ok)throw new Error('Binance HTTP '+response.status);
+    rows=await response.json();
+   }finally{clearTimeout(timeout);}
    if(generation!==macdGeneration)return;
    if(!Array.isArray(rows)||rows.length<35)throw new Error('Insufficient seed candles');
    const closed=rows.filter(x=>Number(x[6])<Date.now()).slice(-100);
@@ -2344,7 +2348,7 @@ updateUniverseControls();
   const needed=symbols.flatMap(symbol=>tfs.map(tf=>({symbol,tf}))).filter(x=>!macdSeeded.has(x.symbol+'|'+x.tf)&&!macdSeedInFlight.has(generation+'|'+x.symbol+'|'+x.tf));
   if(!needed.length)return;
   let seedIndex=0;
-  void Promise.all(Array.from({length:6},async()=>{while(seedIndex<needed.length&&running&&generation===macdGeneration){const item=needed[seedIndex++];await seedMacdPair(item.symbol,item.tf,generation);}}));
+  void Promise.all(Array.from({length:12},async()=>{while(seedIndex<needed.length&&running&&generation===macdGeneration){const item=needed[seedIndex++];await seedMacdPair(item.symbol,item.tf,generation);}}));
  }
  async function scan(forceUniverse=false){
   if(busy)return;busy=true;
