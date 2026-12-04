@@ -2333,22 +2333,24 @@ updateUniverseControls();
    // Preserve the existing live MACD WebSocket architecture.
    for(let i=0;i<total;i++)connectMacdChunk(i,symbols.slice(i*chunkSize,(i+1)*chunkSize),nextGeneration);
    renderBoxes();
-   queueMissingMacdSeeds(symbols,tfs,nextGeneration);
+   queueMissingMacdSeeds(symbols,tfs,nextGeneration,macdAlertCoins.map(x=>x.symbol));
   }else if(!macdSockets.size&&symbols.length&&running){
    const nextGeneration=macdGeneration,chunkSize=25,total=Math.ceil(symbols.length/chunkSize);
    macdSubscribedCoins=symbols.length;macdSubscribedTfCount=tfs.length;macdPlannedConnections=total;renderWsDiagnostic();
    for(let i=0;i<total;i++)connectMacdChunk(i,symbols.slice(i*chunkSize,(i+1)*chunkSize),nextGeneration);
-   queueMissingMacdSeeds(symbols,tfs,nextGeneration);
+   queueMissingMacdSeeds(symbols,tfs,nextGeneration,macdAlertCoins.map(x=>x.symbol));
   }else if(running&&symbols.length){
-   // Retry failed/missing REST history seeds on every universe refresh.
-   queueMissingMacdSeeds(symbols,tfs,macdGeneration);
+   // Candidate-first retry; remaining eligible-market history continues in the background.
+   queueMissingMacdSeeds(symbols,tfs,macdGeneration,macdAlertCoins.map(x=>x.symbol));
   }
  }
- function queueMissingMacdSeeds(symbols,tfs,generation){
-  const needed=symbols.flatMap(symbol=>tfs.map(tf=>({symbol,tf}))).filter(x=>!macdSeeded.has(x.symbol+'|'+x.tf)&&!macdSeedInFlight.has(generation+'|'+x.symbol+'|'+x.tf));
+ function queueMissingMacdSeeds(symbols,tfs,generation,prioritySymbols=[]){
+  const priority=new Set(prioritySymbols),ordered=[...symbols].sort((a,b)=>(priority.has(a)?0:1)-(priority.has(b)?0:1));
+  const needed=ordered.flatMap(symbol=>tfs.map(tf=>({symbol,tf,priority:priority.has(symbol)}))).filter(x=>!macdSeeded.has(x.symbol+'|'+x.tf)&&!macdSeedInFlight.has(generation+'|'+x.symbol+'|'+x.tf));
   if(!needed.length)return;
   let seedIndex=0;
-  void Promise.all(Array.from({length:12},async()=>{while(seedIndex<needed.length&&running&&generation===macdGeneration){const item=needed[seedIndex++];await seedMacdPair(item.symbol,item.tf,generation);}}));
+  const workers=12;
+  void Promise.all(Array.from({length:workers},async()=>{while(seedIndex<needed.length&&running&&generation===macdGeneration){const item=needed[seedIndex++];await seedMacdPair(item.symbol,item.tf,generation);}}));
  }
  async function scan(forceUniverse=false){
   if(busy)return;busy=true;
