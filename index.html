@@ -2056,7 +2056,9 @@ updateUniverseControls();
   if($('oiuWsLastMessage'))$('oiuWsLastMessage').textContent=macdLastMessageAt?stamp(macdLastMessageAt):'Never';
   if($('oiuWsLastCandle'))$('oiuWsLastCandle').textContent=macdLastClosedCandleAt?stamp(macdLastClosedCandleAt):'Never';
   if($('oiuWsReconnects'))$('oiuWsReconnects').textContent=String(macdReconnectCount);
-  if($('oiuWsSeedErrors'))$('oiuWsSeedErrors').textContent=String(macdErrors);\n  const seedCounts={QUEUED:0,SEEDING:0,SEEDED:0,FAILED:0};for(const x of macdSeedStatus.values())if(seedCounts[x.state]!==undefined)seedCounts[x.state]++;\n  if($('oiuWsSeedStatus'))$('oiuWsSeedStatus').textContent='Queued '+seedCounts.QUEUED+' · Seeding '+seedCounts.SEEDING+' · Seeded '+seedCounts.SEEDED+' · Failed '+seedCounts.FAILED;
+  if($('oiuWsSeedErrors'))$('oiuWsSeedErrors').textContent=String(macdErrors);
+  const seedCounts={QUEUED:0,SEEDING:0,SEEDED:0,FAILED:0};for(const x of macdSeedStatus.values())if(seedCounts[x.state]!==undefined)seedCounts[x.state]++;
+  if($('oiuWsSeedStatus'))$('oiuWsSeedStatus').textContent='Queued '+seedCounts.QUEUED+' · Seeding '+seedCounts.SEEDING+' · Seeded '+seedCounts.SEEDED+' · Failed '+seedCounts.FAILED;
  }
  function timeframePriceChange(symbol,tf){
   const rows=(macdCandles.get(symbol+'|'+tf)||[]).filter(x=>Number(x[6])<Date.now()).sort((a,b)=>Number(a[0])-Number(b[0]));
