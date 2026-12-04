@@ -1920,7 +1920,7 @@ updateUniverseControls();
 <section class="panel" id="oiUniversePanel">
  <div class="row" style="justify-content:space-between"><h2 style="font-size:18px;margin:0">24H OI UNIVERSE</h2><span class="status" id="oiuStatus">Ready · waiting to scan</span></div>
  <div class="oiu-controls">
-  <label class="status" for="oiuThreshold">24h USD OI increase above (%)</label><input id="oiuThreshold" type="number" min="0" step="0.1" value="5"><label class="status" for="oiuVolumeGate5mMin">Rolling 5m volume minimum (USDT)</label><input id="oiuVolumeGate5mMin" type="number" min="0" step="50000" value="200000" style="width:105px"><label class="status" for="oiuVolumeGateMin">Rolling 15m volume minimum (USDT)</label><input id="oiuVolumeGateMin" type="number" min="0" step="50000" value="500000" style="width:105px"><label class="status" for="oiuMacdCandleLimit">MACD flip candle limit</label><input id="oiuMacdCandleLimit" type="number" min="1" max="100" step="1" value="5" style="width:70px"><label class="status" for="oiuMacdMaxDisplayMinutes">Maximum alert display (minutes)</label><input id="oiuMacdMaxDisplayMinutes" type="number" min="1" max="60" step="1" value="5" style="width:70px"><label class="status" for="oiuMacdDirectionFilter">MACD alert direction</label><select id="oiuMacdDirectionFilter"><option value="both" selected>Both</option><option value="bullish">Bullish only</option><option value="bearish">Bearish only</option></select><label class="status" for="oiuBearishRsiThreshold">Bearish RSI minimum (all TFs)</label><input id="oiuBearishRsiThreshold" type="number" min="0" max="100" step="1" value="55" style="width:70px"><label class="status" for="oiuBullishRsiThreshold">Bullish RSI maximum (all TFs)</label><input id="oiuBullishRsiThreshold" type="number" min="0" max="100" step="1" value="70" style="width:70px"><span class="status" style="font-weight:700">15m bullish confirmation (1m/3m/5m only)</span><label class="status"><input id="oiuBull15mStEnabled" type="checkbox"> Require 15m ST green</label><label class="status"><input id="oiuBull15mMacdEnabled" type="checkbox"> Require 15m MACD positive</label><label class="status" for="oiuBull15mMacdMaxCandles">Maximum 15m positive MACD candles</label><input id="oiuBull15mMacdMaxCandles" type="number" min="1" max="100" step="1" value="1" style="width:70px">
+  <label class="status" for="oiuThreshold">24h USD OI increase above (%)</label><input id="oiuThreshold" type="number" min="0" step="0.1" value="5"><label class="status" for="oiuVolumeGate5mMin">Rolling 5m volume minimum (USDT)</label><input id="oiuVolumeGate5mMin" type="number" min="0" step="50000" value="200000" style="width:105px"><label class="status" for="oiuVolumeGateMin">Rolling 15m volume minimum (USDT)</label><input id="oiuVolumeGateMin" type="number" min="0" step="50000" value="500000" style="width:105px"><label class="status" for="oiuMacdCandleLimit">MACD flip candle limit</label><input id="oiuMacdCandleLimit" type="number" min="1" max="100" step="1" value="5" style="width:70px"><label class="status" for="oiuMacdMaxDisplayMinutes">Maximum alert display (minutes)</label><input id="oiuMacdMaxDisplayMinutes" type="number" min="1" max="60" step="1" value="5" style="width:70px"><label class="status" for="oiuMacdDirectionFilter">MACD alert direction</label><select id="oiuMacdDirectionFilter"><option value="both" selected>Both</option><option value="bullish">Bullish only</option><option value="bearish">Bearish only</option></select><label class="status" for="oiuBearishRsiThreshold">Bearish RSI minimum (all TFs)</label><input id="oiuBearishRsiThreshold" type="number" min="0" max="100" step="1" value="55" style="width:70px"><label class="status" for="oiuBullishRsiThreshold">Bullish RSI maximum (all TFs)</label><input id="oiuBullishRsiThreshold" type="number" min="0" max="100" step="1" value="70" style="width:70px"><span class="status" style="font-weight:700">15m bullish confirmation (1m/3m/5m only)</span><label class="status"><input id="oiuBull15mStEnabled" type="checkbox"> Require 15m ST green</label><label class="status"><input id="oiuBull15mMacdEnabled" type="checkbox"> Require 15m MACD positive</label><label class="status" for="oiuBull15mMacdMaxCandles">Maximum 15m positive MACD candles</label><input id="oiuBull15mMacdMaxCandles" type="number" min="1" max="100" step="1" value="1" style="width:70px"><span class="status">15m MACD confirmation mode</span><button type="button" id="oiu15mConfirmMode" class="mode-closed" style="padding:7px 12px">CLOSED</button>
   <label class="status" for="oiuPriceChangeLimit">Same-timeframe price change minimum (%) · symmetrical</label><input id="oiuPriceChangeLimit" type="number" min="0" max="20" step="0.1" value="0.2" style="width:78px">
   <label class="status" for="oiuRefresh">Refresh</label><select id="oiuRefresh"><option value="30000" selected>30 seconds</option><option value="60000">60 seconds</option><option value="120000">2 minutes</option><option value="300000">5 minutes</option></select>
   <button class="primary" type="button" id="oiuStart">Start</button><button class="stop" type="button" id="oiuStop" disabled>Stop</button><button type="button" id="oiuScanNow">Scan now</button><button type="button" id="oiuClear">Clear boxes</button><button type="button" id="oiuSaveSettings">Save settings</button>
@@ -1999,7 +1999,7 @@ updateUniverseControls();
  const TFS=['1m','3m','5m','15m','30m','1h','4h','6h'];
  const RED_MACD_TFS=['5m','15m'];
  let running=false,busy=false,timer=null,universe=[],bearishUniverse=[],volumeUniverse=[],redMacdCoins=[],macdBullCoins=[],macdBearCoins=[],macdAlertCoins=[],universeAt=0,volumeDiagSymbols=[],volumeDiagQuoteVol=new Map();let volumeSymbolsKey='',volumeGeneration=0,volumeSockets=new Map(),volumeRetry=new Map(),volumeSocketOpen=0,volumeMessageCount=0,volumeLastMessageAt=0,volumeReconnectCount=0,volumeSeedPromise=Promise.resolve();const volumeCandles=new Map();
- const macdReadings=new Map(),macdCandles=new Map(),macdSeeded=new Set(),macdSeedInFlight=new Set(),macdAlertRetention=new Map();
+ const macdReadings=new Map(),macdCandles=new Map(),macdLive15mReadings=new Map(),macdSeeded=new Set(),macdSeedInFlight=new Set(),macdAlertRetention=new Map();let oiu15mConfirmMode="closed";
  const macdSockets=new Map(),macdRetry=new Map();
  let macdSymbolsKey='',macdGeneration=0,macdUpdatedAt=0,macdErrors=0,macdSocketOpen=0,macdLastMessageAt=0,macdLastClosedCandleAt=0,macdMessageCount=0,macdReconnectCount=0,macdPlannedConnections=0,macdSubscribedCoins=0,macdSubscribedTfCount=0;
  const fmt=n=>Number(n).toLocaleString('en-US',{maximumFractionDigits:2});
@@ -2118,7 +2118,7 @@ updateUniverseControls();
     const dirOK=directionFilter==='both'||(directionFilter==='bullish'&&bull)||(directionFilter==='bearish'&&bear);
     const rsiOK=Number.isFinite(rsi)&&(bear?rsi>=bearMin:bull&&rsi<=bullMax);
     const pcOK=pc!==null&&(bull?pc>=priceLimit:bear&&pc<=-priceLimit);
-    const confMacd=macdReadings.get(coin.symbol+'|15m'),confSt=oiuSupertrendDirection(coin.symbol,'15m');
+    const confMacd=get15mConfirmationMacd(coin.symbol),confSt=oiuSupertrendDirection(coin.symbol,'15m');
     const confirmOK=!bull||tf==='15m'||((!use15mSt||confSt===1)&&(!use15mMacd||(confMacd&&confMacd.direction==='BULLISH'&&confMacd.candleCount<=max15)));
     const candleOK=macd.candleCount>=1&&macd.candleCount<=candleLimit;
     const blockers=[];
@@ -2150,7 +2150,7 @@ updateUniverseControls();
    const current=selected.has(tf)?macdAlertCoins.map(coin=>({coin,macd:macdReadings.get(coin.symbol+'|'+tf),rsi:oiuRsiValue(coin.symbol,tf),priceChange:timeframePriceChange(coin.symbol,tf)})).filter(x=>x.macd&&((x.macd.direction==='BULLISH'&&bullSymbols.has(x.coin.symbol))||(x.macd.direction==='BEARISH'&&bearSymbols.has(x.coin.symbol)))):[];
    const currentBySymbol=new Map(current.map(x=>[x.coin.symbol,x]));
    for(const [key,e] of macdAlertRetention){if(!key.startsWith(tf+'|'))continue;const symbol=key.slice(tf.length+1),live=macdReadings.get(symbol+'|'+tf),stillQualified=e.direction==='BULLISH'?bullSymbols.has(symbol):bearSymbols.has(symbol);if(!stillQualified){macdAlertRetention.delete(key);continue;}if(live&&live.direction!==e.direction){macdAlertRetention.delete(key);continue;}if(live&&live.direction===e.direction&&e.macd&&live.candleCount<e.macd.candleCount){macdAlertRetention.delete(key);continue;}if(Date.now()-(e.createdAt||Date.now())>=Math.max(1,Math.min(60,Number($('oiuMacdMaxDisplayMinutes')?.value)||5))*60000)e.retired=true;if(live&&live.direction===e.direction){e.macd=live;const px=timeframePriceChange(symbol,tf),rv=oiuRsiValue(symbol,tf);if(px!==null)e.priceChange=px;if(Number.isFinite(rv))e.rsi=rv;if(live.candleCount>=candleLimit+1)e.retired=true;}}
-   for(const x of current){const key=tf+'|'+x.coin.symbol;if(macdAlertRetention.has(key))continue;const dirOK=directionFilter==='both'||(directionFilter==='bullish'&&x.macd.direction==='BULLISH')||(directionFilter==='bearish'&&x.macd.direction==='BEARISH'),conf15mMacd=macdReadings.get(x.coin.symbol+'|15m'),conf15mSt=oiuSupertrendDirection(x.coin.symbol,'15m'),bull15mOK=x.macd.direction!=='BULLISH'||(tf==='15m'||((!use15mSt||conf15mSt===1)&&(!use15mMacd||(conf15mMacd&&conf15mMacd.direction==='BULLISH'&&conf15mMacd.candleCount<=max15mMacdCandles)))),bullishRsiMax=Math.max(0,Math.min(100,Number($('oiuBullishRsiThreshold')?.value??70))),rsiOK=Number.isFinite(x.rsi)&&(x.macd.direction==='BEARISH'?x.rsi>=bearishRsiMin:x.rsi<=bullishRsiMax),pcOK=x.priceChange!==null&&(x.macd.direction==='BULLISH'?x.priceChange>=priceLimit:x.priceChange<=-priceLimit);if(dirOK&&rsiOK&&pcOK&&bull15mOK&&x.macd.candleCount>=1&&x.macd.candleCount<=candleLimit)macdAlertRetention.set(key,{direction:x.macd.direction,macd:x.macd,rsi:x.rsi,priceChange:x.priceChange,coin:x.coin,createdAt:Date.now(),retired:false});}
+   for(const x of current){const key=tf+'|'+x.coin.symbol;if(macdAlertRetention.has(key))continue;const dirOK=directionFilter==='both'||(directionFilter==='bullish'&&x.macd.direction==='BULLISH')||(directionFilter==='bearish'&&x.macd.direction==='BEARISH'),conf15mMacd=get15mConfirmationMacd(x.coin.symbol),conf15mSt=oiuSupertrendDirection(x.coin.symbol,'15m'),bull15mOK=x.macd.direction!=='BULLISH'||(tf==='15m'||((!use15mSt||conf15mSt===1)&&(!use15mMacd||(conf15mMacd&&conf15mMacd.direction==='BULLISH'&&conf15mMacd.candleCount<=max15mMacdCandles)))),bullishRsiMax=Math.max(0,Math.min(100,Number($('oiuBullishRsiThreshold')?.value??70))),rsiOK=Number.isFinite(x.rsi)&&(x.macd.direction==='BEARISH'?x.rsi>=bearishRsiMin:x.rsi<=bullishRsiMax),pcOK=x.priceChange!==null&&(x.macd.direction==='BULLISH'?x.priceChange>=priceLimit:x.priceChange<=-priceLimit);if(dirOK&&rsiOK&&pcOK&&bull15mOK&&x.macd.candleCount>=1&&x.macd.candleCount<=candleLimit)macdAlertRetention.set(key,{direction:x.macd.direction,macd:x.macd,rsi:x.rsi,priceChange:x.priceChange,coin:x.coin,createdAt:Date.now(),retired:false});}
    const readings=selected.has(tf)?[...macdAlertRetention.entries()].filter(([key,e])=>key.startsWith(tf+'|')&&!e.retired&&(directionFilter==='both'||(directionFilter==='bullish'&&e.direction==='BULLISH')||(directionFilter==='bearish'&&e.direction==='BEARISH'))).map(([key,e])=>{const symbol=key.slice(tf.length+1),live=macdReadings.get(symbol+'|'+tf);return {coin:currentBySymbol.get(symbol)?.coin||e.coin||{symbol},macd:live&&live.direction===e.direction?live:e.macd,rsi:e.rsi,priceChange:e.priceChange};}).filter(x=>x.macd&&x.macd.candleCount<=candleLimit):[];
    const pending=selected.has(tf)?macdAlertCoins.filter(coin=>!macdSeeded.has(coin.symbol+'|'+tf)).length:0;
    const rows=readings.length?readings.map(x=>'<div class="oiu-macd-alert '+(x.macd.direction==='BULLISH'?'bull':'bear')+'" style="color:'+(x.macd.direction==='BULLISH'?'var(--green)':'var(--red)')+'"><strong>'+x.coin.symbol+'</strong><span class="oiu-macd-rsi" style="'+(x.rsi<=40?'color:#006400;font-weight:800':x.rsi<=70?'color:#fff':'color:#f00;font-weight:800')+'">'+x.rsi.toFixed(2)+'</span><span class="oiu-macd-change">'+(x.priceChange>0?'+':'')+x.priceChange.toFixed(2)+'%</span><span class="oiu-macd-count" title="Consecutive MACD histogram candles in the current direction">'+x.macd.candleCount+'/'+candleLimit+'</span></div>').join(''):'<div class="empty">None</div>';
@@ -2243,8 +2243,8 @@ updateUniverseControls();
   $('oiuStatus').textContent='OI universes updated · '+universe.length+' bullish (> +'+threshold+'%) · '+bearishUniverse.length+' bearish (< −'+threshold+'%) · '+volumeUniverse.length+' volume-qualified candidates · '+symbols.length+' eligible USDT contracts · '+errors+' OI errors · '+stamp(Date.now());
  }
  function ema(values,period){const k=2/(period+1),out=[];let v=values[0];for(let i=0;i<values.length;i++){v=i===0?values[i]:values[i]*k+v*(1-k);out.push(v);}return out;}
- function calculateMacd(key){
-  const rows=(macdCandles.get(key)||[]).filter(x=>Number(x[6])<Date.now());
+ function calculateMacdSnapshot(rows){
+  rows=rows.slice().sort((a,b)=>Number(a[0])-Number(b[0]));
   if(rows.length<35)return;
   const closes=rows.map(x=>Number(x[4])),fast=ema(closes,12),slow=ema(closes,26),line=fast.map((v,i)=>v-slow[i]),signal=ema(line,9);
   const histograms=line.map((v,i)=>v-signal[i]),histogram=histograms[histograms.length-1];
@@ -2258,9 +2258,10 @@ updateUniverseControls();
     else break;
    }
   }
-  macdReadings.set(key,{direction,candleCount,histogram});
-  macdUpdatedAt=Date.now();
+  return {direction,candleCount,histogram};
  }
+ function calculateMacd(key){const rows=(macdCandles.get(key)||[]).filter(x=>Number(x[6])<Date.now());if(rows.length<35)return;const reading=calculateMacdSnapshot(rows);if(reading){macdReadings.set(key,reading);macdUpdatedAt=Date.now();}}
+ function get15mConfirmationMacd(symbol){return oiu15mConfirmMode==="live"?(macdLive15mReadings.get(symbol+"|15m")||macdReadings.get(symbol+"|15m")):macdReadings.get(symbol+"|15m");}
  async function seedMacdPair(symbol,tf,generation){
   const key=symbol+'|'+tf,flightKey=generation+'|'+key;if(macdSeeded.has(key)||macdSeedInFlight.has(flightKey))return;
   macdSeedInFlight.add(flightKey);renderWsDiagnostic();
@@ -2301,11 +2302,14 @@ updateUniverseControls();
    macdMessageCount++;macdLastMessageAt=Date.now();renderWsDiagnostic();
    try{
     const payload=JSON.parse(event.data),k=payload.data&&payload.data.k;
-    if(!k||k.x!==true)return;
-    macdLastClosedCandleAt=Date.now();
+    if(!k)return;
     const key=k.s+'|'+k.i,rows=macdCandles.get(key)||[];
     const row=[Number(k.t),Number(k.o),Number(k.h),Number(k.l),Number(k.c),Number(k.v),Number(k.T),Number(k.q),Number(k.n),Number(k.V),Number(k.Q),Number(k.B||0)];
     if(!row.every(Number.isFinite))return;
+    if(k.i==='15m'&&!k.x){const completed=rows.filter(x=>Number(x[6])<Date.now()&&Number(x[0])!==row[0]);if(completed.length>=34){const liveReading=calculateMacdSnapshot([...completed,row]);if(liveReading)macdLive15mReadings.set(key,liveReading);}if(oiu15mConfirmMode==='live')renderBoxes();return;}
+    if(k.x!==true)return;
+    if(k.i==='15m')macdLive15mReadings.delete(key);
+    macdLastClosedCandleAt=Date.now();
     const pos=rows.findIndex(x=>Number(x[0])===row[0]);if(pos>=0)rows[pos]=row;else rows.push(row);
     rows.sort((a,b)=>Number(a[0])-Number(b[0]));if(rows.length>120)rows.splice(0,rows.length-120);
     macdCandles.set(key,rows);calculateMacd(key);renderBoxes();
@@ -2381,19 +2385,23 @@ updateUniverseControls();
  $('oiuBull15mStEnabled').addEventListener('change',()=>renderBoxes());
  $('oiuBull15mMacdEnabled').addEventListener('change',()=>renderBoxes());
  $('oiuBull15mMacdMaxCandles').addEventListener('input',()=>renderBoxes());
+ function update15mConfirmModeButton(){const b=$('oiu15mConfirmMode');if(!b)return;b.textContent=oiu15mConfirmMode.toUpperCase();b.className=oiu15mConfirmMode==='live'?'mode-live':'mode-closed';b.title=oiu15mConfirmMode==='live'?'Use the forming 15m candle for MACD confirmation':'Use the last completed 15m candle for MACD confirmation';}
+ $('oiu15mConfirmMode').addEventListener('click',()=>{oiu15mConfirmMode=oiu15mConfirmMode==='closed'?'live':'closed';update15mConfirmModeButton();saveOiuSettings();renderBoxes();});
   $('oiuRedMacd5mRsi').addEventListener('input',()=>renderBoxes());
   $('oiuRedMacd15mRsi').addEventListener('input',()=>renderBoxes());
  const OIU_SETTINGS_KEY='shortHunterOiUniverseSettings_v1';
  function saveOiuSettings(){
-  const settings={macdRequireOi:$('oiuMacdRequireOi').checked,threshold:$('oiuThreshold').value,volumeGate5mMin:$('oiuVolumeGate5mMin').value,volumeGateMin:$('oiuVolumeGateMin').value,candleLimit:$('oiuMacdCandleLimit').value,maxDisplayMinutes:$('oiuMacdMaxDisplayMinutes').value,priceLimit:$('oiuPriceChangeLimit').value,refresh:$('oiuRefresh').value,timeframes:enabledTFs(),redMacd5mRsi:$('oiuRedMacd5mRsi').value,redMacd15mRsi:$('oiuRedMacd15mRsi').value,macdDirectionFilter:$('oiuMacdDirectionFilter').value,bearishRsiThreshold:$('oiuBearishRsiThreshold').value,bullishRsiThreshold:$('oiuBullishRsiThreshold').value,bull15mStEnabled:$('oiuBull15mStEnabled').checked,bull15mMacdEnabled:$('oiuBull15mMacdEnabled').checked,bull15mMacdMaxCandles:$('oiuBull15mMacdMaxCandles').value};
+  const settings={confirm15mMode:oiu15mConfirmMode,macdRequireOi:$('oiuMacdRequireOi').checked,threshold:$('oiuThreshold').value,volumeGate5mMin:$('oiuVolumeGate5mMin').value,volumeGateMin:$('oiuVolumeGateMin').value,candleLimit:$('oiuMacdCandleLimit').value,maxDisplayMinutes:$('oiuMacdMaxDisplayMinutes').value,priceLimit:$('oiuPriceChangeLimit').value,refresh:$('oiuRefresh').value,timeframes:enabledTFs(),redMacd5mRsi:$('oiuRedMacd5mRsi').value,redMacd15mRsi:$('oiuRedMacd15mRsi').value,macdDirectionFilter:$('oiuMacdDirectionFilter').value,bearishRsiThreshold:$('oiuBearishRsiThreshold').value,bullishRsiThreshold:$('oiuBullishRsiThreshold').value,bull15mStEnabled:$('oiuBull15mStEnabled').checked,bull15mMacdEnabled:$('oiuBull15mMacdEnabled').checked,bull15mMacdMaxCandles:$('oiuBull15mMacdMaxCandles').value};
   try{localStorage.setItem(OIU_SETTINGS_KEY,JSON.stringify(settings));$('oiuStatus').textContent='24H OI Universe settings saved on this device · '+stamp(Date.now());}
   catch(error){$('oiuStatus').textContent='Could not save settings · '+String(error&&error.message||error);}
  }
  function loadOiuSettings(){
+  update15mConfirmModeButton();
   try{
    const raw=localStorage.getItem(OIU_SETTINGS_KEY);if(!raw)return;
    const settings=JSON.parse(raw);if(!settings||typeof settings!=='object')return;
    
+   if(settings.confirm15mMode==='live'||settings.confirm15mMode==='closed'){oiu15mConfirmMode=settings.confirm15mMode;update15mConfirmModeButton();}
    if(settings.macdRequireOi!==undefined)$('oiuMacdRequireOi').checked=!!settings.macdRequireOi;
    if(settings.threshold!==undefined)$('oiuThreshold').value=String(settings.threshold);
    if(settings.volumeGate5mMin!==undefined)$('oiuVolumeGate5mMin').value=String(settings.volumeGate5mMin);
