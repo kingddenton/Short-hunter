@@ -991,7 +991,7 @@ async function processMacdZeroCrossCandles(symbol,tf,candles){
     const fetched=await getJson(BASE+'/fapi/v1/klines?symbol='+encodeURIComponent(symbol)+'&interval='+priceTf+'&limit=10');
     const old=candleCache.get(symbol+'|'+priceTf)||[],merged=new Map(old.map(row=>[Number(row[0]),row]));
     for(const row of fetched)merged.set(Number(row[0]),row);
-    const combined=[...merged.values()].sort((a,b)=>Number(a[0])-Number(b[0])).slice(-80);
+    const combined=[...merged.values()].sort((a,b)=>Number(a[0])-Number(b[0])).slice(-120);
     candleCache.set(symbol+'|'+priceTf,combined);
     rows=combined.filter(row=>Number(row[6])<=eventTime);
    }catch(error){continue;}
@@ -1920,9 +1920,9 @@ updateUniverseControls();
 <section class="panel" id="oiUniversePanel">
  <div class="row" style="justify-content:space-between"><h2 style="font-size:18px;margin:0">24H OI UNIVERSE</h2><span class="status" id="oiuStatus">Ready · waiting to scan</span></div>
  <div class="oiu-controls">
-  <label class="status" for="oiuThreshold">24h USD OI increase above (%)</label><input id="oiuThreshold" type="number" min="0" step="0.1" value="5"><label class="status" for="oiuVolumeGate5mMin">Rolling 5m volume minimum (USDT)</label><input id="oiuVolumeGate5mMin" type="number" min="0" step="50000" value="200000" style="width:105px"><label class="status" for="oiuVolumeGateMin">Rolling 15m volume minimum (USDT)</label><input id="oiuVolumeGateMin" type="number" min="0" step="50000" value="500000" style="width:105px"><label class="status" for="oiuMacdCandleLimit">MACD flip candle limit</label><input id="oiuMacdCandleLimit" type="number" min="1" max="100" step="1" value="5" style="width:70px"><label class="status" for="oiuMacdMaxDisplayMinutes">Maximum alert display (minutes)</label><input id="oiuMacdMaxDisplayMinutes" type="number" min="1" max="60" step="1" value="5" style="width:70px"><label class="status" for="oiuMacdDirectionFilter">MACD alert direction</label><select id="oiuMacdDirectionFilter"><option value="both" selected>Both</option><option value="bullish">Bullish only</option><option value="bearish">Bearish only</option></select><label class="status" for="oiuBearishRsiThreshold">Bearish RSI minimum (all TFs)</label><input id="oiuBearishRsiThreshold" type="number" min="0" max="100" step="1" value="55" style="width:70px"><label class="status" for="oiuBullishRsiThreshold">Bullish RSI maximum (all TFs)</label><input id="oiuBullishRsiThreshold" type="number" min="0" max="100" step="1" value="70" style="width:70px"><span class="status" style="font-weight:700">15m bullish confirmation (1m/3m/5m only)</span><label class="status"><input id="oiuBull15mStEnabled" type="checkbox"> Require 15m ST green</label><label class="status"><input id="oiuBull15mMacdEnabled" type="checkbox"> Require 15m MACD positive</label><label class="status" for="oiuBull15mMacdMaxCandles">Maximum 15m positive MACD candles</label><input id="oiuBull15mMacdMaxCandles" type="number" min="1" max="100" step="1" value="1" style="width:70px"><span class="status">15m MACD confirmation mode</span><button type="button" id="oiu15mConfirmMode" class="mode-closed" style="padding:7px 12px">CLOSED</button>
+  <label class="status" for="oiuThreshold">24h USD OI increase above (%)</label><input id="oiuThreshold" type="number" min="0" step="0.1" value="5"><label class="status" for="oiuVolumeGate5mMin">Rolling 5m volume minimum (USDT)</label><input id="oiuVolumeGate5mMin" type="number" min="0" step="50000" value="200000" style="width:105px"><label class="status" for="oiuVolumeGateMin">Rolling 15m volume minimum (USDT)</label><input id="oiuVolumeGateMin" type="number" min="0" step="50000" value="500000" style="width:105px"><label class="status" for="oiuMacdCandleLimit">MACD flip candle limit</label><input id="oiuMacdCandleLimit" type="number" min="1" max="100" step="1" value="5" style="width:70px"><label class="status" for="oiuMacdMaxDisplayMinutes">Maximum alert display (minutes)</label><input id="oiuMacdMaxDisplayMinutes" type="number" min="1" max="60" step="1" value="5" style="width:70px"><label class="status" for="oiuMacdDirectionFilter">MACD alert direction</label><select id="oiuMacdDirectionFilter"><option value="both" selected>Both</option><option value="bullish">Bullish only</option><option value="bearish">Bearish only</option></select><label class="status" for="oiuBearishRsiThreshold">Bearish RSI minimum (all TFs)</label><input id="oiuBearishRsiThreshold" type="number" min="0" max="100" step="1" value="55" style="width:70px"><label class="status" for="oiuBullishRsiThreshold">Bullish RSI maximum (all TFs)</label><input id="oiuBullishRsiThreshold" type="number" min="0" max="100" step="1" value="70" style="width:70px"><span class="status" style="font-weight:700">15m bullish confirmation (1m/3m/5m only)</span><label class="status"><input id="oiuBull15mStEnabled" type="checkbox"> Require 15m ST green</label><label class="status"><input id="oiuBull15mMacdEnabled" type="checkbox"> Require 15m MACD positive</label><label class="status" for="oiuBull15mMacdMaxCandles">Maximum 15m positive MACD candles</label><input id="oiuBull15mMacdMaxCandles" type="number" min="1" max="100" step="1" value="1" style="width:70px">
   <label class="status" for="oiuPriceChangeLimit">Same-timeframe price change minimum (%) · symmetrical</label><input id="oiuPriceChangeLimit" type="number" min="0" max="20" step="0.1" value="0.2" style="width:78px">
-  <label class="status" for="oiuRefresh">Refresh</label><select id="oiuRefresh"><option value="30000" selected>30 seconds</option><option value="60000">60 seconds</option><option value="120000">2 minutes</option><option value="300000">5 minutes</option></select><label class="status" for="oiuMacdSeedWorkers">MACD seed workers (1–20)</label><input id="oiuMacdSeedWorkers" type="number" min="1" max="20" step="1" value="8" style="width:65px">
+  <label class="status" for="oiuRefresh">Refresh</label><select id="oiuRefresh"><option value="30000" selected>30 seconds</option><option value="60000">60 seconds</option><option value="120000">2 minutes</option><option value="300000">5 minutes</option></select>
   <button class="primary" type="button" id="oiuStart">Start</button><button class="stop" type="button" id="oiuStop" disabled>Stop</button><button type="button" id="oiuScanNow">Scan now</button><button type="button" id="oiuClear">Clear boxes</button><button type="button" id="oiuSaveSettings">Save settings</button>
  </div>
  <div class="note">Qualify active Binance USDⓈ-M USDT-margined contracts with 24h USD OI increase strictly above the editable threshold, at least $2m 24h quote volume, and both live rolling 5m and 15m quote volume at or above their independently editable gates. Both gates use the same aggTrade rolling buckets shown in the diagnostic; the completed-1m reference is for comparison only. MACD (12,26,9) on the latest completed candle sorts each qualifying coin into bullish or bearish lists independently for each enabled timeframe. A coin appears from candle 1 of a new MACD flip and remains through the editable candle limit; it is removed when its count exceeds that limit OR when its editable maximum display time expires (default 5 minutes), whichever comes first. A genuinely new MACD sequence re-arms the alert and starts a fresh display timer. Optional 15m bullish confirmation applies only to 1m/3m/5m entries: enabled 15m ST-green and/or 15m MACD-positive with the configured maximum number of consecutive positive candles must pass. Bearish entries and 15m alerts are unaffected. MACD does not change OI universe membership.</div>
@@ -1948,20 +1948,19 @@ updateUniverseControls();
    <div class="perf-metric"><span>Last WebSocket message</span><strong id="oiuWsLastMessage">Never</strong></div>
    <div class="perf-metric"><span>Last completed candle</span><strong id="oiuWsLastCandle">Never</strong></div>
    <div class="perf-metric"><span>Reconnects</span><strong id="oiuWsReconnects">0</strong></div>
-   <div class="perf-metric"><span>Candle seed errors</span><strong id="oiuWsSeedErrors">0</strong></div><div class="perf-metric"><span>Seed queue status</span><strong id="oiuWsSeedStatus">Queued 0 · Seeding 0 · Seeded 0 · Failed 0</strong></div>
+   <div class="perf-metric"><span>One-time candle seed errors</span><strong id="oiuWsSeedErrors">0</strong></div>
   </div>
   <div class="note" id="oiuWsExplanation">MACD candle monitoring uses its separate Binance WebSocket connections. The volume diagnostic uses a separate aggregate-trade WebSocket feed.</div>
  </section>
- <label class="status"><input id="oiuMacdRequireOi" type="checkbox" checked> Require symmetrical 24H OI qualification for the four MACD alert panels (+threshold bullish / −threshold bearish)</label>
+ <label class="status"><input id="oiuMacdRequireOi" type="checkbox" checked> Require 24H OI qualification for all eight MACD alert panels</label>
  <div class="status" style="margin-top:12px">Timeframe boxes (editable)</div>
  <div class="oiu-tf-selectors" id="oiuTfSelectors">
-  <label><input type="checkbox" value="1m" checked>1m</label><label><input type="checkbox" value="3m" checked>3m</label><label><input type="checkbox" value="5m" checked>5m</label><label><input type="checkbox" value="15m" checked>15m</label>
+  <label><input type="checkbox" value="1m" checked>1m</label><label><input type="checkbox" value="3m" checked>3m</label><label><input type="checkbox" value="5m" checked>5m</label><label><input type="checkbox" value="15m" checked>15m</label><label><input type="checkbox" value="30m" checked>30m</label><label><input type="checkbox" value="1h" checked>1h</label><label><input type="checkbox" value="4h" checked>4h</label><label><input type="checkbox" value="6h" checked>6h</label>
  </div>
- <section class="panel" style="margin:14px 0"><h2 style="font-size:16px;margin:0 0 12px">ALERT WINDOWS</h2>
  <section class="panel" style="margin:14px 0;border-color:#7d3944">
   <div class="row" style="justify-content:space-between"><h2 style="font-size:15px;margin:0">RED MACD MONITOR</h2><span class="status" id="oiuRedMacdStatus">Waiting for 24H OI universe</span></div>
-  <p class="note">Uses only active Binance USDⓈ-M USDT contracts with at least $2 million in 24h quote volume. No OI or rolling-volume qualification is applied to this monitor.</p>
-  
+  <p class="note">Monitors completed-candle MACD / Supertrend conditions. The OI gate below controls whether this monitor is limited to the qualifying 24H OI Universe.</p>
+  <label class="status"><input id="oiuRedMacdRequireOi" type="checkbox" checked> Require 24H OI qualification for Red MACD Monitor</label>
   <div class="oiu-red-macd">
    <div class="oiu-red-macd-column"><div class="oiu-red-macd-filter"><label class="note" for="oiuRedMacd5mRsi">Minimum 5m RSI (14)</label><input id="oiuRedMacd5mRsi" type="number" min="0" max="100" step="0.1" value="55"></div><div class="oiu-red-macd-card"><h3>5m RED MACD <span class="status" id="oiuRedMacd5mCount">0</span></h3><div class="oiu-red-macd-list" id="oiuRedMacd5m"><div class="empty">Waiting for candle data</div></div></div></div>
    <div class="oiu-red-macd-column"><div class="oiu-red-macd-filter"><label class="note" for="oiuRedMacd15mRsi">Minimum 15m RSI (14)</label><input id="oiuRedMacd15mRsi" type="number" min="0" max="100" step="0.1" value="55"></div><div class="oiu-red-macd-card"><h3>15m RED MACD <span class="status" id="oiuRedMacd15mCount">0</span></h3><div class="oiu-red-macd-list" id="oiuRedMacd15m"><div class="empty">Waiting for candle data</div></div></div></div>
@@ -1972,24 +1971,13 @@ updateUniverseControls();
   <div class="oiu-card" data-tf="3m"><h3>3m · QUALIFIED COINS <span class="status" data-count="3m">0</span></h3><div class="empty">Waiting for universe scan</div></div>
   <div class="oiu-card" data-tf="5m"><h3>5m · QUALIFIED COINS <span class="status" data-count="5m">0</span></h3><div class="empty">Waiting for universe scan</div></div>
   <div class="oiu-card" data-tf="15m"><h3>15m · QUALIFIED COINS <span class="status" data-count="15m">0</span></h3><div class="empty">Waiting for universe scan</div></div>
+  <div class="oiu-card" data-tf="30m"><h3>30m · QUALIFIED COINS <span class="status" data-count="30m">0</span></h3><div class="empty">Waiting for universe scan</div></div>
+  <div class="oiu-card" data-tf="1h"><h3>1h · QUALIFIED COINS <span class="status" data-count="1h">0</span></h3><div class="empty">Waiting for universe scan</div></div>
+  <div class="oiu-card" data-tf="4h"><h3>4h · QUALIFIED COINS <span class="status" data-count="4h">0</span></h3><div class="empty">Waiting for universe scan</div></div>
+  <div class="oiu-card" data-tf="6h"><h3>6h · QUALIFIED COINS <span class="status" data-count="6h">0</span></h3><div class="empty">Waiting for universe scan</div></div>
  </div>
- </section>
- <section class="panel" style="margin:14px 0"><h2 style="font-size:16px;margin:0 0 12px">DIAGNOSTICS</h2>
- <section class="panel" style="margin:14px 0"><h2 style="font-size:15px;margin:0 0 8px">MACD QUALIFICATION DIAGNOSTIC</h2><div class="note">Per-coin, per-timeframe breakdown of MACD seed state, direction, RSI, same-timeframe price change, candle count and optional 15m bullish confirmation. This is diagnostic only; alert rules are unchanged.</div><div id="oiuMacdQualificationDiag"><div class="empty">Waiting for universe scan</div></div></section>
- <div class="row" style="justify-content:space-between;margin-top:18px"><h3 style="font-size:15px;margin:0">BULLISH / BEARISH 24H OI UNIVERSES</h3><span class="status" id="oiuUniverseCount">0 coins</span></div>
- <div style="overflow-x:auto"><table class="oiu-universe-table"><thead><tr><th>Coin</th><th>Side</th><th>24h USD OI change</th><th>Live USD OI</th><th>Updated</th></tr></thead><tbody id="oiuUniverseRows"><tr><td colspan="4" class="empty">Start the monitor to build the universe.</td></tr></tbody></table></div>
- <div class="oiu-directional-diagnostics" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;margin-top:16px">
-  <details class="panel" open style="margin:0;padding:12px;border-color:#267b55">
-   <summary style="cursor:pointer;font-weight:800;color:var(--green)">BULLISH QUALIFIED COINS · <span id="oiuBullDiagCount">0</span></summary>
-   <div class="note" id="oiuBullDiagRule">Positive 24h USD OI change and rolling volume requirements.</div>
-   <div style="max-height:300px;overflow:auto"><table class="oiu-universe-table"><thead><tr><th>Coin</th><th>24h OI Δ</th><th>24h quote vol</th><th>Rolling 5m</th><th>Rolling 15m</th></tr></thead><tbody id="oiuBullDiagRows"><tr><td colspan="5" class="empty">Waiting for universe scan.</td></tr></tbody></table></div>
-  </details>
-  <details class="panel" open style="margin:0;padding:12px;border-color:#9a4545">
-   <summary style="cursor:pointer;font-weight:800;color:var(--red)">BEARISH QUALIFIED COINS · <span id="oiuBearDiagCount">0</span></summary>
-   <div class="note" id="oiuBearDiagRule">Negative 24h USD OI change and rolling volume requirements.</div>
-   <div style="max-height:300px;overflow:auto"><table class="oiu-universe-table"><thead><tr><th>Coin</th><th>24h OI Δ</th><th>24h quote vol</th><th>Rolling 5m</th><th>Rolling 15m</th></tr></thead><tbody id="oiuBearDiagRows"><tr><td colspan="5" class="empty">Waiting for universe scan.</td></tr></tbody></table></div>
-  </details>
- </div>
+ <div class="row" style="justify-content:space-between;margin-top:18px"><h3 style="font-size:15px;margin:0">QUALIFYING 24H OI UNIVERSE</h3><span class="status" id="oiuUniverseCount">0 coins</span></div>
+ <div style="overflow-x:auto"><table class="oiu-universe-table"><thead><tr><th>Coin</th><th>24h USD OI change</th><th>Live USD OI</th><th>Updated</th></tr></thead><tbody id="oiuUniverseRows"><tr><td colspan="4" class="empty">Start the monitor to build the universe.</td></tr></tbody></table></div>
 </section>
 </section>
 <script>
@@ -1998,8 +1986,8 @@ updateUniverseControls();
  const WS_BASE='wss://fstream.binance.com/market/stream?streams=';
  const TFS=['1m','3m','5m','15m','30m','1h','4h','6h'];
  const RED_MACD_TFS=['5m','15m'];
- let running=false,busy=false,timer=null,universe=[],bearishUniverse=[],volumeUniverse=[],bullishOiCandidates=[],bearishOiCandidates=[],redMacdCoins=[],macdBullCoins=[],macdBearCoins=[],macdAlertCoins=[],universeAt=0,volumeDiagSymbols=[],volumeDiagQuoteVol=new Map();let volumeSymbolsKey='',volumeGeneration=0,volumeSockets=new Map(),volumeRetry=new Map(),volumeSocketOpen=0,volumeMessageCount=0,volumeLastMessageAt=0,volumeReconnectCount=0,volumeSeedPromise=Promise.resolve();const volumeCandles=new Map();
- const macdReadings=new Map(),macdCandles=new Map(),macdLive15mReadings=new Map(),macdSeeded=new Set(),macdSeedInFlight=new Set(),macdSeedStatus=new Map(),macdAlertRetention=new Map();let oiu15mConfirmMode="closed";
+ let running=false,busy=false,timer=null,universe=[],volumeUniverse=[],redMacdCoins=[],macdAlertCoins=[],universeAt=0,volumeDiagSymbols=[],volumeDiagQuoteVol=new Map();let volumeSymbolsKey='',volumeGeneration=0,volumeSockets=new Map(),volumeRetry=new Map(),volumeSocketOpen=0,volumeMessageCount=0,volumeLastMessageAt=0,volumeReconnectCount=0,volumeSeedPromise=Promise.resolve();const volumeCandles=new Map();
+ const macdReadings=new Map(),macdCandles=new Map(),macdSeeded=new Set(),macdSeedInFlight=new Set(),macdAlertRetention=new Map();
  const macdSockets=new Map(),macdRetry=new Map();
  let macdSymbolsKey='',macdGeneration=0,macdUpdatedAt=0,macdErrors=0,macdSocketOpen=0,macdLastMessageAt=0,macdLastClosedCandleAt=0,macdMessageCount=0,macdReconnectCount=0,macdPlannedConnections=0,macdSubscribedCoins=0,macdSubscribedTfCount=0;
  const fmt=n=>Number(n).toLocaleString('en-US',{maximumFractionDigits:2});
@@ -2024,17 +2012,7 @@ updateUniverseControls();
   }
   async function seedVolumeHistory(symbols,generation){const seedNow=Date.now(),currentMinute=Math.floor(seedNow/60000)*60000;await mapLimit(symbols,20,async symbol=>{try{const candles=await get(BASE+'/fapi/v1/klines?symbol='+symbol+'&interval=1m&limit=31');if(generation!==volumeGeneration||!running)return;let x=volumeCandles.get(symbol);if(!x){x={buckets:new Map(),startedAt:seedNow,updatedAt:seedNow,lastTradeAt:0,seeded:false,reference:{}};volumeCandles.set(symbol,x);}for(const k of candles){const open=Number(k[0]),close=Number(k[6]),quote=Number(k[7]);if(open<currentMinute&&open>=seedNow-30*60000&&Number.isFinite(quote))x.buckets.set(open,quote);}x.reference={};for(const mins of [5,15,30]){let total=0;for(const k of candles){const close=Number(k[6]),quote=Number(k[7]);if(close<seedNow&&close>=seedNow-mins*60000&&Number.isFinite(quote))total+=quote;}x.reference[mins]=total;}x.referenceAt=seedNow;x.seeded=true;x.updatedAt=Date.now();}catch(e){const x=volumeCandles.get(symbol);if(x)x.seeded=false;}});if(generation===volumeGeneration){$('oiuVolumeReferenceAt').textContent=stamp(seedNow);renderVolumeDiagnostic();}}
   function syncVolumeDiagnosticFeeds(symbols){const key=symbols.join(',');if(key===volumeSymbolsKey&&volumeSockets.size)return volumeSeedPromise;closeVolumeSockets();volumeRetry.clear();volumeCandles.clear();volumeSymbolsKey=key;volumeGeneration++;if(!symbols.length){volumeSeedPromise=Promise.resolve();renderVolumeDiagnostic();return volumeSeedPromise;}const gen=volumeGeneration;for(let i=0;i<symbols.length;i+=100)connectVolumeChunk(i/100,symbols.slice(i,i+100),gen);volumeSeedPromise=seedVolumeHistory(symbols,gen);renderVolumeDiagnostic();return volumeSeedPromise;}
-  function rollingQuoteVolume(symbol,mins,now=Date.now()){const x=volumeCandles.get(symbol);if(!x||!x.seeded)return null;let sum=0;for(const [sec,quote] of x.buckets)if(sec>=now-mins*60000)sum+=quote;return sum;}
-  function refreshVolumeQualifiedUniverses(){
-   const now=Date.now(),min5=Math.max(0,Number($('oiuVolumeGate5mMin')?.value)||0),min15=Math.max(0,Number($('oiuVolumeGateMin')?.value)||0);
-   const qualifies=symbol=>{const v5=rollingQuoteVolume(symbol,5,now),v15=rollingQuoteVolume(symbol,15,now);return v5!==null&&v15!==null&&v5>=min5&&v15>=min15;};
-   const allowed=new Set(volumeDiagSymbols.filter(qualifies));
-   universe=bullishOiCandidates.filter(x=>allowed.has(x.symbol));bearishUniverse=bearishOiCandidates.filter(x=>allowed.has(x.symbol));
-   const oiBySymbol=new Map([...bullishOiCandidates,...bearishOiCandidates].map(x=>[x.symbol,x]));
-   volumeUniverse=volumeDiagSymbols.filter(symbol=>allowed.has(symbol)).map(symbol=>oiBySymbol.get(symbol)||{symbol,change:0,liveValue:0,updated:now});
-   updateFeatureUniverses();
-  }
-  setInterval(()=>{refreshVolumeQualifiedUniverses();renderVolumeDiagnostic();renderUniverse();},1000);
+  setInterval(renderVolumeDiagnostic,1000);
   const enabledTFs=()=>[...document.querySelectorAll('#oiuTfSelectors input:checked')].map(x=>x.value);
  const mapLimit=async(items,limit,fn)=>{let i=0;await Promise.all(Array.from({length:Math.min(limit,items.length)},async()=>{while(i<items.length){const item=items[i++];await fn(item);}}));};
  function renderWsDiagnostic(){
@@ -2057,8 +2035,6 @@ updateUniverseControls();
   if($('oiuWsLastCandle'))$('oiuWsLastCandle').textContent=macdLastClosedCandleAt?stamp(macdLastClosedCandleAt):'Never';
   if($('oiuWsReconnects'))$('oiuWsReconnects').textContent=String(macdReconnectCount);
   if($('oiuWsSeedErrors'))$('oiuWsSeedErrors').textContent=String(macdErrors);
-  const seedCounts={QUEUED:0,SEEDING:0,SEEDED:0,FAILED:0};for(const x of macdSeedStatus.values())if(seedCounts[x.state]!==undefined)seedCounts[x.state]++;
-  if($('oiuWsSeedStatus'))$('oiuWsSeedStatus').textContent='Queued '+seedCounts.QUEUED+' · Seeding '+seedCounts.SEEDING+' · Seeded '+seedCounts.SEEDED+' · Failed '+seedCounts.FAILED;
  }
  function timeframePriceChange(symbol,tf){
   const rows=(macdCandles.get(symbol+'|'+tf)||[]).filter(x=>Number(x[6])<Date.now()).sort((a,b)=>Number(a[0])-Number(b[0]));
@@ -2108,44 +2084,7 @@ updateUniverseControls();
    target.innerHTML=rows.length?rows.map(x=>'<div class="oiu-red-macd-row"><strong>'+x.symbol+'</strong><span class="oiu-red-macd-value">RSI '+x.rsi.toFixed(1)+' · '+(x.macdRed?'MACD RED':'')+(x.macdRed&&x.stRed?' + ':'')+(x.stRed?'ST RED':'')+'</span></div>').join(''):'<div class="empty">No coins meet (red '+tf+' MACD OR red '+tf+' ST) + RSI ≥ '+threshold+'</div>';
   }
   const status=$('oiuRedMacdStatus');
-  if(status)status.textContent=redMacdCoins.length+' monitored coins · ≥ $2M 24h quote volume · no OI / rolling-volume gate · completed candles · (MACD red OR same-timeframe ST red) + RSI(14)';
- }
- function renderMacdQualificationDiagnostics(){
-  const host=$('oiuMacdQualificationDiag');if(!host)return;
-  const selected=enabledTFs(),bullSymbols=new Set(macdBullCoins.map(x=>x.symbol)),bearSymbols=new Set(macdBearCoins.map(x=>x.symbol));
-  const candleLimit=Math.max(1,Math.min(100,Math.floor(Number($('oiuMacdCandleLimit')?.value)||5)));
-  const priceLimit=Math.max(0,Math.min(20,Number($('oiuPriceChangeLimit')?.value)||0));
-  const directionFilter=$('oiuMacdDirectionFilter')?.value||'both';
-  const bearMin=Math.max(0,Math.min(100,Number($('oiuBearishRsiThreshold')?.value??55)));
-  const bullMax=Math.max(0,Math.min(100,Number($('oiuBullishRsiThreshold')?.value??70)));
-  const use15mSt=$('oiuBull15mStEnabled')?.checked===true,use15mMacd=$('oiuBull15mMacdEnabled')?.checked===true;
-  const max15=Math.max(1,Math.min(100,Math.floor(Number($('oiuBull15mMacdMaxCandles')?.value)||1)));
-  let html='';
-  for(const tf of selected){
-   const rows=macdAlertCoins.map(coin=>{
-    const key=coin.symbol+'|'+tf,macd=macdReadings.get(key),seeded=macdSeeded.has(key),rsi=oiuRsiValue(coin.symbol,tf),pc=timeframePriceChange(coin.symbol,tf);
-    if(!macd){const seed=macdSeedStatus.get(key);const detail=seed?.state==='FAILED'?' · '+(seed.error||'Request failed')+(seed.nextRetry>Date.now()?' · retry scheduled':''):'';return {symbol:coin.symbol,side:'—',rsi,pc,macd:null,status:seeded?'Seeded; no MACD reading':(seed?.state||'Awaiting seed')+detail};}
-    const bull=macd.direction==='BULLISH',bear=macd.direction==='BEARISH',side=bull?'BULLISH':bear?'BEARISH':'NEUTRAL';
-    const inUniverse=bull?bullSymbols.has(coin.symbol):bear?bearSymbols.has(coin.symbol):false;
-    const dirOK=directionFilter==='both'||(directionFilter==='bullish'&&bull)||(directionFilter==='bearish'&&bear);
-    const rsiOK=Number.isFinite(rsi)&&(bear?rsi>=bearMin:bull&&rsi<=bullMax);
-    const pcOK=pc!==null&&(bull?pc>=priceLimit:bear&&pc<=-priceLimit);
-    const confMacd=get15mConfirmationMacd(coin.symbol),confSt=oiuSupertrendDirection(coin.symbol,'15m');
-    const confirmOK=!bull||tf==='15m'||((!use15mSt||confSt===1)&&(!use15mMacd||(confMacd&&confMacd.direction==='BULLISH'&&confMacd.candleCount<=max15)));
-    const candleOK=macd.candleCount>=1&&macd.candleCount<=candleLimit;
-    const blockers=[];
-    if(!inUniverse)blockers.push('Wrong directional OI list');
-    if(!dirOK)blockers.push('Direction filter');
-    if(!rsiOK)blockers.push(Number.isFinite(rsi)?'RSI':'RSI unavailable');
-    if(!pcOK)blockers.push(pc===null?'Price change unavailable':'Price change');
-    if(!confirmOK)blockers.push('15m bullish confirmation');
-    if(!candleOK)blockers.push('MACD candle count');
-    return {symbol:coin.symbol,side,rsi,pc,macd,status:blockers.length?blockers.join(' · '):'QUALIFIES'};
-   });
-   const qualifies=rows.filter(x=>x.status==='QUALIFIES').length,awaiting=rows.filter(x=>!x.macd).length;
-   html+='<div style="margin:12px 0;padding:10px;border:1px solid var(--line);border-radius:10px;overflow:auto"><strong>'+tf+' · '+rows.length+' candidates · '+qualifies+' pass · '+awaiting+' not ready</strong><table style="width:100%;border-collapse:collapse;margin-top:8px;font-size:12px"><thead><tr><th style="text-align:left;padding:6px">Coin</th><th>MACD</th><th>RSI</th><th>Price Δ</th><th style="text-align:left">Qualification result / blocker</th></tr></thead><tbody>'+rows.map(x=>'<tr style="border-top:1px solid var(--line)"><td style="padding:6px;font-weight:800">'+x.symbol+'</td><td style="text-align:center">'+(x.macd?x.side+' '+x.macd.candleCount:'—')+'</td><td style="text-align:center">'+(Number.isFinite(x.rsi)?x.rsi.toFixed(1):'—')+'</td><td style="text-align:center">'+(x.pc===null?'—':(x.pc>0?'+':'')+x.pc.toFixed(2)+'%')+'</td><td style="padding:6px;color:'+(x.status==='QUALIFIES'?'var(--green)':'var(--muted)')+'">'+x.status+'</td></tr>').join('')+'</tbody></table></div>';
-  }
-  host.innerHTML=html||'<div class="empty">Enable at least one timeframe to inspect qualification.</div>';
+  if(status)status.textContent=redMacdCoins.length+' monitored coins · '+($('oiuRedMacdRequireOi').checked?'24H OI gate ON':'24H OI gate OFF')+' · completed candles · (MACD red OR same-timeframe ST red) + RSI(14)';
  }
  function renderBoxes(){
   const selected=new Set(enabledTFs());
@@ -2158,13 +2097,12 @@ updateUniverseControls();
    const bearishRsiMin=Math.max(0,Math.min(100,Number($('oiuBearishRsiThreshold')?.value??55)));
    const use15mSt=$('oiuBull15mStEnabled')?.checked===true,use15mMacd=$('oiuBull15mMacdEnabled')?.checked===true;
    const max15mMacdCandles=Math.max(1,Math.min(100,Math.floor(Number($('oiuBull15mMacdMaxCandles')?.value)||1)));
-   const bullSymbols=new Set(macdBullCoins.map(x=>x.symbol)),bearSymbols=new Set(macdBearCoins.map(x=>x.symbol));
-   const current=selected.has(tf)?macdAlertCoins.map(coin=>({coin,macd:macdReadings.get(coin.symbol+'|'+tf),rsi:oiuRsiValue(coin.symbol,tf),priceChange:timeframePriceChange(coin.symbol,tf)})).filter(x=>x.macd&&((x.macd.direction==='BULLISH'&&bullSymbols.has(x.coin.symbol))||(x.macd.direction==='BEARISH'&&bearSymbols.has(x.coin.symbol)))):[];
+   const current=selected.has(tf)?macdAlertCoins.map(coin=>({coin,macd:macdReadings.get(coin.symbol+'|'+tf),rsi:oiuRsiValue(coin.symbol,tf),priceChange:timeframePriceChange(coin.symbol,tf)})).filter(x=>x.macd&&x.macd.direction!=='NEUTRAL'):[];
    const currentBySymbol=new Map(current.map(x=>[x.coin.symbol,x]));
-   for(const [key,e] of macdAlertRetention){if(!key.startsWith(tf+'|'))continue;const symbol=key.slice(tf.length+1),live=macdReadings.get(symbol+'|'+tf),stillQualified=e.direction==='BULLISH'?bullSymbols.has(symbol):bearSymbols.has(symbol);if(!stillQualified){macdAlertRetention.delete(key);continue;}if(live&&live.direction!==e.direction){macdAlertRetention.delete(key);continue;}if(live&&live.direction===e.direction&&e.macd&&live.candleCount<e.macd.candleCount){macdAlertRetention.delete(key);continue;}if(Date.now()-(e.createdAt||Date.now())>=Math.max(1,Math.min(60,Number($('oiuMacdMaxDisplayMinutes')?.value)||5))*60000)e.retired=true;if(live&&live.direction===e.direction){e.macd=live;const px=timeframePriceChange(symbol,tf),rv=oiuRsiValue(symbol,tf);if(px!==null)e.priceChange=px;if(Number.isFinite(rv))e.rsi=rv;if(live.candleCount>=candleLimit+1)e.retired=true;}}
-   for(const x of current){const key=tf+'|'+x.coin.symbol;if(macdAlertRetention.has(key))continue;const dirOK=directionFilter==='both'||(directionFilter==='bullish'&&x.macd.direction==='BULLISH')||(directionFilter==='bearish'&&x.macd.direction==='BEARISH'),conf15mMacd=get15mConfirmationMacd(x.coin.symbol),conf15mSt=oiuSupertrendDirection(x.coin.symbol,'15m'),bull15mOK=x.macd.direction!=='BULLISH'||(tf==='15m'||((!use15mSt||conf15mSt===1)&&(!use15mMacd||(conf15mMacd&&conf15mMacd.direction==='BULLISH'&&conf15mMacd.candleCount<=max15mMacdCandles)))),bullishRsiMax=Math.max(0,Math.min(100,Number($('oiuBullishRsiThreshold')?.value??70))),rsiOK=Number.isFinite(x.rsi)&&(x.macd.direction==='BEARISH'?x.rsi>=bearishRsiMin:x.rsi<=bullishRsiMax),pcOK=x.priceChange!==null&&(x.macd.direction==='BULLISH'?x.priceChange>=priceLimit:x.priceChange<=-priceLimit);if(dirOK&&rsiOK&&pcOK&&bull15mOK&&x.macd.candleCount>=1&&x.macd.candleCount<=candleLimit)macdAlertRetention.set(key,{direction:x.macd.direction,macd:x.macd,rsi:x.rsi,priceChange:x.priceChange,coin:x.coin,createdAt:Date.now(),retired:false});}
+   for(const [key,e] of macdAlertRetention){if(!key.startsWith(tf+'|'))continue;const symbol=key.slice(tf.length+1),live=macdReadings.get(symbol+'|'+tf);if(live&&live.direction!==e.direction){macdAlertRetention.delete(key);continue;}if(live&&live.direction===e.direction&&e.macd&&live.candleCount<e.macd.candleCount){macdAlertRetention.delete(key);continue;}if(Date.now()-(e.createdAt||Date.now())>=Math.max(1,Math.min(60,Number($('oiuMacdMaxDisplayMinutes')?.value)||5))*60000)e.retired=true;if(live&&live.direction===e.direction){e.macd=live;const px=timeframePriceChange(symbol,tf),rv=oiuRsiValue(symbol,tf);if(px!==null)e.priceChange=px;if(Number.isFinite(rv))e.rsi=rv;if(live.candleCount>=candleLimit+1)e.retired=true;}}
+   for(const x of current){const key=tf+'|'+x.coin.symbol;if(macdAlertRetention.has(key))continue;const dirOK=directionFilter==='both'||(directionFilter==='bullish'&&x.macd.direction==='BULLISH')||(directionFilter==='bearish'&&x.macd.direction==='BEARISH'),conf15mMacd=macdReadings.get(x.coin.symbol+'|15m'),conf15mSt=oiuSupertrendDirection(x.coin.symbol,'15m'),bull15mOK=x.macd.direction!=='BULLISH'||(tf==='15m'||((!use15mSt||conf15mSt===1)&&(!use15mMacd||(conf15mMacd&&conf15mMacd.direction==='BULLISH'&&conf15mMacd.candleCount<=max15mMacdCandles)))),bullishRsiMax=Math.max(0,Math.min(100,Number($('oiuBullishRsiThreshold')?.value??70))),rsiOK=Number.isFinite(x.rsi)&&(x.macd.direction==='BEARISH'?x.rsi>=bearishRsiMin:x.rsi<=bullishRsiMax),pcOK=x.priceChange!==null&&x.priceChange>=priceLimit;if(dirOK&&rsiOK&&pcOK&&bull15mOK&&x.macd.candleCount>=1&&x.macd.candleCount<=candleLimit)macdAlertRetention.set(key,{direction:x.macd.direction,macd:x.macd,rsi:x.rsi,priceChange:x.priceChange,coin:x.coin,createdAt:Date.now(),retired:false});}
    const readings=selected.has(tf)?[...macdAlertRetention.entries()].filter(([key,e])=>key.startsWith(tf+'|')&&!e.retired&&(directionFilter==='both'||(directionFilter==='bullish'&&e.direction==='BULLISH')||(directionFilter==='bearish'&&e.direction==='BEARISH'))).map(([key,e])=>{const symbol=key.slice(tf.length+1),live=macdReadings.get(symbol+'|'+tf);return {coin:currentBySymbol.get(symbol)?.coin||e.coin||{symbol},macd:live&&live.direction===e.direction?live:e.macd,rsi:e.rsi,priceChange:e.priceChange};}).filter(x=>x.macd&&x.macd.candleCount<=candleLimit):[];
-   const pending=selected.has(tf)?macdAlertCoins.filter(coin=>!macdSeeded.has(coin.symbol+'|'+tf)).length:0;
+   const pending=selected.has(tf)?macdAlertCoins.filter(coin=>!macdReadings.has(coin.symbol+'|'+tf)).length:0;
    const rows=readings.length?readings.map(x=>'<div class="oiu-macd-alert '+(x.macd.direction==='BULLISH'?'bull':'bear')+'" style="color:'+(x.macd.direction==='BULLISH'?'var(--green)':'var(--red)')+'"><strong>'+x.coin.symbol+'</strong><span class="oiu-macd-rsi" style="'+(x.rsi<=40?'color:#006400;font-weight:800':x.rsi<=70?'color:#fff':'color:#f00;font-weight:800')+'">'+x.rsi.toFixed(2)+'</span><span class="oiu-macd-change">'+(x.priceChange>0?'+':'')+x.priceChange.toFixed(2)+'%</span><span class="oiu-macd-count" title="Consecutive MACD histogram candles in the current direction">'+x.macd.candleCount+'/'+candleLimit+'</span></div>').join(''):'<div class="empty">None</div>';
    card.innerHTML='<h3>'+tf+' · MACD <span class="status">'+readings.length+'</span></h3>'+
     (selected.has(tf)?'<div class="oiu-macd-side" style="flex:1 1 auto;min-height:0;overflow:auto">'+rows+(pending?'<div class="empty">'+pending+' coins awaiting MACD seed</div>':'')+'</div>':'<div class="empty">Timeframe disabled</div>');
@@ -2172,38 +2110,17 @@ updateUniverseControls();
   const diag=$('oiuMacdStatus');
   if(diag)diag.textContent='MACD 12,26,9 · Binance WebSocket · '+macdSocketOpen+'/'+macdSockets.size+' connections · history seeded '+macdSeeded.size+' · last candle '+(macdUpdatedAt?stamp(macdUpdatedAt):'waiting')+' · '+macdErrors+' seed errors';
   renderRedMacdMonitor();
-  renderMacdQualificationDiagnostics();
   renderWsDiagnostic();
  }
- function renderDirectionalQualificationDiagnostics(){
-  const now=Date.now();
-  const total=(symbol,mins)=>{const x=volumeCandles.get(symbol);if(!x||!x.seeded)return null;let sum=0;for(const [sec,quote] of x.buckets)if(sec>=now-mins*60000)sum+=quote;return sum;};
-  const threshold=Math.max(0,Number($('oiuThreshold')?.value)||5);
-  const min5=Math.max(0,Number($('oiuVolumeGate5mMin')?.value)||0),min15=Math.max(0,Number($('oiuVolumeGateMin')?.value)||0);
-  const render=(items,countId,rowsId)=>{
-   $(countId).textContent=String(items.length);
-   $(rowsId).innerHTML=items.length?items.slice().sort((a,b)=>Math.abs(b.change)-Math.abs(a.change)).map(x=>{
-    const v5=total(x.symbol,5),v15=total(x.symbol,15),v24=volumeDiagQuoteVol.get(x.symbol)||0;
-    const show=v=>v===null?'Waiting':fmt(v);
-    return '<tr><td><strong>'+x.symbol+'</strong></td><td style="font-weight:800;color:'+(x.change>=0?'var(--green)':'var(--red)')+'">'+pct(x.change)+'</td><td>'+fmt(v24)+'</td><td>'+show(v5)+'</td><td>'+show(v15)+'</td></tr>';
-   }).join(''):'<tr><td colspan="5" class="empty">No coins currently qualify.</td></tr>';
-  };
-  $('oiuBullDiagRule').textContent='24h USD OI change > +'+threshold+'% · rolling 5m volume ≥ '+fmt(min5)+' USDT · rolling 15m volume ≥ '+fmt(min15)+' USDT · 24h quote volume ≥ 2,000,000 USDT';
-  $('oiuBearDiagRule').textContent='24h USD OI change < −'+threshold+'% · rolling 5m volume ≥ '+fmt(min5)+' USDT · rolling 15m volume ≥ '+fmt(min15)+' USDT · 24h quote volume ≥ 2,000,000 USDT';
-  render(universe,'oiuBullDiagCount','oiuBullDiagRows');
-  render(bearishUniverse,'oiuBearDiagCount','oiuBearDiagRows');
- }
  function renderUniverse(){
-  const all=[...universe.map(x=>({...x,side:'BULLISH'})),...bearishUniverse.map(x=>({...x,side:'BEARISH'}))].sort((a,b)=>a.side.localeCompare(b.side)||Math.abs(b.change)-Math.abs(a.change));
-  $('oiuUniverseCount').textContent=universe.length+' bullish · '+bearishUniverse.length+' bearish';
-  $('oiuUniverseRows').innerHTML=all.length?all.map(x=>'<tr><td><strong>'+x.symbol+'</strong></td><td style="color:'+(x.side==='BULLISH'?'var(--green)':'var(--red)')+';font-weight:800">'+x.side+'</td><td style="color:'+(x.change>=0?'var(--green)':'var(--red)')+';font-weight:800">'+pct(x.change)+'</td><td>'+fmt(x.liveValue)+'</td><td>'+stamp(x.updated)+'</td></tr>').join(''):'<tr><td colspan="5" class="empty">No coins currently meet either 24h OI threshold.</td></tr>';
-  renderBoxes();renderDirectionalQualificationDiagnostics();
+  $('oiuUniverseCount').textContent=universe.length+' coins';
+  $('oiuUniverseRows').innerHTML=universe.length?universe.map(x=>'<tr><td><strong>'+x.symbol+'</strong></td><td style="color:var(--green);font-weight:800">'+pct(x.change)+'</td><td>'+fmt(x.liveValue)+'</td><td>'+stamp(x.updated)+'</td></tr>').join(''):'<tr><td colspan="4" class="empty">No coins currently above the 24h OI threshold.</td></tr>';
+  renderBoxes();
  }
  function updateFeatureUniverses(){
-  const macdNeedsOi=$('oiuMacdRequireOi').checked;
-  macdBullCoins=macdNeedsOi?universe:volumeUniverse;
-  macdBearCoins=macdNeedsOi?bearishUniverse:volumeUniverse;
-  macdAlertCoins=[...new Map([...macdBullCoins,...macdBearCoins].map(x=>[x.symbol,x])).values()];
+  const redNeedsOi=$('oiuRedMacdRequireOi').checked,macdNeedsOi=$('oiuMacdRequireOi').checked;
+  redMacdCoins=redNeedsOi?universe:volumeUniverse;
+  macdAlertCoins=macdNeedsOi?universe:volumeUniverse;
  }
  async function refreshUniverse(force=false){
   if(!force&&Date.now()-universeAt<Math.min(5*60*1000,Math.max(30000,Number($('oiuRefresh').value)||30000)))return;
@@ -2214,9 +2131,8 @@ updateUniverseControls();
   const markMap=new Map(marks.map(x=>[x.symbol,{price:Number(x.markPrice),time:Number(x.time)}]));
   const eligibleTickers=tickers.filter(t=>eligible.has(t.symbol)&&Number(t.quoteVolume)>=minVol);
   const symbols=eligibleTickers.map(t=>t.symbol).sort();
-   redMacdCoins=eligibleTickers.map(t=>({symbol:t.symbol,quoteVolume:Number(t.quoteVolume)||0}));
   const quoteVolumeMap=new Map(eligibleTickers.map(t=>[t.symbol,Number(t.quoteVolume)||0]));
-  const oiChanges=[];let done=0,errors=0;
+  const hits=[];let done=0,errors=0;
   await mapLimit(symbols,20,async symbol=>{
    try{
     const [live,history]=await Promise.all([get(BASE+'/fapi/v1/openInterest?symbol='+symbol),get(BASE+'/futures/data/openInterestHist?symbol='+symbol+'&period=5m&limit=500')]);
@@ -2226,29 +2142,34 @@ updateUniverseControls();
     let base=null;for(const x of samples){if(x.time<=target)base=x;else break;}
     if(!base||target-base.time>10*60*1000)throw new Error('24h baseline unavailable');
     const liveValue=qty*price,change=(liveValue-base.value)/base.value*100;
-    oiChanges.push({symbol,change,liveValue,updated:time});
+    if(change>threshold)hits.push({symbol,change,liveValue,updated:time});
    }catch(e){errors++;}
-   done++;if(done%25===0)$('oiuStatus').textContent='Building OI universe · '+done+'/'+symbols.length+' · '+oiChanges.length+' OI samples';
+   done++;if(done%25===0)$('oiuStatus').textContent='Building OI universe · '+done+'/'+symbols.length+' · '+hits.length+' qualifying';
   });
-  // Build mirrored OI sets using the same 24h USD OI percentage change and threshold magnitude.
-  const bullishOiQualified=oiChanges.filter(x=>x.change>threshold).sort((a,b)=>b.change-a.change);
-  bullishOiCandidates=bullishOiQualified;
-  const bearishOiQualified=oiChanges.filter(x=>x.change< -threshold).sort((a,b)=>a.change-b.change);
-  bearishOiCandidates=bearishOiQualified;
-  const oiQualified=[...bullishOiQualified,...bearishOiQualified];
-  const volumeDiagSymbolsForMacd=!$('oiuMacdRequireOi').checked?symbols:oiQualified.map(x=>x.symbol);
-  volumeDiagSymbols=volumeDiagSymbolsForMacd;
+  // The diagnostic universe starts only after both upstream checks: 24h quote volume and 24h OI increase.
+  const oiQualified=hits.sort((a,b)=>b.change-a.change);
+  const useAllEligible=!$('oiuRedMacdRequireOi').checked||!$('oiuMacdRequireOi').checked;
+  volumeDiagSymbols=useAllEligible?symbols:oiQualified.map(x=>x.symbol);
   volumeDiagQuoteVol=quoteVolumeMap;
   if(running)await syncVolumeDiagnosticFeeds(volumeDiagSymbols);
   const volumeGate5mMin=Math.max(0,Number($('oiuVolumeGate5mMin').value)||0);
   const volumeGate15mMin=Math.max(0,Number($('oiuVolumeGateMin').value)||0);
   const volumeNow=Date.now();
-  refreshVolumeQualifiedUniverses();universeAt=Date.now();renderVolumeDiagnostic();renderUniverse();
-  $('oiuStatus').textContent='OI universes updated · '+universe.length+' bullish (> +'+threshold+'%) · '+bearishUniverse.length+' bearish (< −'+threshold+'%) · '+volumeUniverse.length+' volume-qualified candidates · '+symbols.length+' eligible USDT contracts · '+errors+' OI errors · '+stamp(Date.now());
+  const volumeQualified=new Set(volumeDiagSymbols.filter(symbol=>{
+   const x=volumeCandles.get(symbol);if(!x||!x.seeded)return false;
+   let total5m=0,total15m=0;
+   for(const [sec,quote] of x.buckets){if(sec>=volumeNow-5*60000)total5m+=quote;if(sec>=volumeNow-15*60000)total15m+=quote;}
+   return total5m>=volumeGate5mMin&&total15m>=volumeGate15mMin;
+  }));
+  universe=oiQualified.filter(x=>volumeQualified.has(x.symbol));
+  const oiBySymbol=new Map(oiQualified.map(x=>[x.symbol,x]));
+  volumeUniverse=volumeDiagSymbols.filter(symbol=>volumeQualified.has(symbol)).map(symbol=>oiBySymbol.get(symbol)||{symbol,change:0,liveValue:0,updated:Date.now()});
+  updateFeatureUniverses();universeAt=Date.now();renderVolumeDiagnostic();renderUniverse();
+  $('oiuStatus').textContent='OI universe updated · '+universe.length+' OI-qualified · '+volumeUniverse.length+' volume-qualified feature candidates · '+symbols.length+' eligible USDT contracts · '+errors+' OI errors · '+stamp(Date.now());
  }
  function ema(values,period){const k=2/(period+1),out=[];let v=values[0];for(let i=0;i<values.length;i++){v=i===0?values[i]:values[i]*k+v*(1-k);out.push(v);}return out;}
- function calculateMacdSnapshot(rows){
-  rows=rows.slice().sort((a,b)=>Number(a[0])-Number(b[0]));
+ function calculateMacd(key){
+  const rows=(macdCandles.get(key)||[]).filter(x=>Number(x[6])<Date.now());
   if(rows.length<35)return;
   const closes=rows.map(x=>Number(x[4])),fast=ema(closes,12),slow=ema(closes,26),line=fast.map((v,i)=>v-slow[i]),signal=ema(line,9);
   const histograms=line.map((v,i)=>v-signal[i]),histogram=histograms[histograms.length-1];
@@ -2262,34 +2183,27 @@ updateUniverseControls();
     else break;
    }
   }
-  return {direction,candleCount,histogram};
+  macdReadings.set(key,{direction,candleCount,histogram});
+  macdUpdatedAt=Date.now();
  }
- function calculateMacd(key){const rows=(macdCandles.get(key)||[]).filter(x=>Number(x[6])<Date.now());if(rows.length<35)return;const reading=calculateMacdSnapshot(rows);if(reading){macdReadings.set(key,reading);macdUpdatedAt=Date.now();}}
- function get15mConfirmationMacd(symbol){return oiu15mConfirmMode==="live"?(macdLive15mReadings.get(symbol+"|15m")||macdReadings.get(symbol+"|15m")):macdReadings.get(symbol+"|15m");}
  async function seedMacdPair(symbol,tf,generation){
   const key=symbol+'|'+tf,flightKey=generation+'|'+key;if(macdSeeded.has(key)||macdSeedInFlight.has(flightKey))return;
-  const previous=macdSeedStatus.get(key)||{attempts:0};macdSeedStatus.set(key,{state:'SEEDING',attempts:previous.attempts||0,error:'',updated:Date.now()});macdSeedInFlight.add(flightKey);renderWsDiagnostic();renderBoxes();
+  macdSeedInFlight.add(flightKey);renderWsDiagnostic();
   try{
-   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),45000);
-   let response,rows;
-   try{
-    response=await fetch(BASE+'/fapi/v1/klines?symbol='+encodeURIComponent(symbol)+'&interval='+tf+'&limit=100',{cache:'no-store',signal:controller.signal});
-    if(!response.ok)throw new Error('Binance HTTP '+response.status);
-    rows=await response.json();
-   }finally{clearTimeout(timeout);}
+   const response=await fetch(BASE+'/fapi/v1/klines?symbol='+encodeURIComponent(symbol)+'&interval='+tf+'&limit=100',{cache:'no-store'});
+   if(!response.ok)throw new Error('Binance HTTP '+response.status);
+   const rows=await response.json();
    if(generation!==macdGeneration)return;
-   if(!Array.isArray(rows)||rows.length<35)throw new Error('Insufficient seed candles: '+(Array.isArray(rows)?rows.length:0));
-   const closed=rows.filter(x=>Number(x[6])<Date.now()).slice(-120);
-   if(closed.length<35)throw new Error('Insufficient completed candles: '+closed.length);
+   if(!Array.isArray(rows)||rows.length<35)throw new Error('Insufficient seed candles');
+   const closed=rows.filter(x=>Number(x[6])<Date.now()).slice(-100);
+   if(closed.length<35)throw new Error('Insufficient completed candles');
+   // Merge REST history with any completed WebSocket candles received while seeding.
    const merged=new Map(closed.map(row=>[Number(row[0]),row]));
-   for(const row of (macdCandles.get(key)||[]))if(Number(row[6])<Date.now())merged.set(Number(row[0]),row);
+   for(const row of (macdCandles.get(key)||[]))merged.set(Number(row[0]),row);
    const combined=[...merged.values()].sort((a,b)=>Number(a[0])-Number(b[0])).slice(-120);
-   macdCandles.set(key,combined);calculateMacd(key);
-   if(!macdReadings.has(key))throw new Error('MACD calculation produced no reading');
-   macdSeeded.add(key);macdSeedStatus.set(key,{state:'SEEDED',attempts:(previous.attempts||0)+1,error:'',updated:Date.now()});
-  }catch(e){
-   if(generation===macdGeneration){const aborted=e?.name==='AbortError'||String(e&&e.message||e).toLowerCase().includes('abort'),attempts=(previous.attempts||0)+1,delay=aborted?5000:Math.min(60000,5000*Math.pow(2,Math.min(4,attempts-1))),message=String(e&&e.message||e).slice(0,120);if(!aborted)macdErrors++;macdSeedStatus.set(key,{state:aborted?'QUEUED':'FAILED',attempts,error:message,nextRetry:Date.now()+delay,updated:Date.now()});}
-  }finally{macdSeedInFlight.delete(flightKey);if(generation!==macdGeneration&&macdSeedStatus.get(key)?.state==='SEEDING')macdSeedStatus.set(key,{...macdSeedStatus.get(key),state:'QUEUED',updated:Date.now()});renderWsDiagnostic();renderBoxes();}
+   macdCandles.set(key,combined);calculateMacd(key);macdSeeded.add(key);
+  }catch(e){if(generation===macdGeneration)macdErrors++;}
+  finally{macdSeedInFlight.delete(flightKey);renderBoxes();}
  }
  function closeMacdSockets(){
   for(const ws of macdSockets.values()){ws.onclose=null;ws.onerror=null;try{ws.close();}catch(e){}}
@@ -2308,14 +2222,11 @@ updateUniverseControls();
    macdMessageCount++;macdLastMessageAt=Date.now();renderWsDiagnostic();
    try{
     const payload=JSON.parse(event.data),k=payload.data&&payload.data.k;
-    if(!k)return;
+    if(!k||k.x!==true)return;
+    macdLastClosedCandleAt=Date.now();
     const key=k.s+'|'+k.i,rows=macdCandles.get(key)||[];
     const row=[Number(k.t),Number(k.o),Number(k.h),Number(k.l),Number(k.c),Number(k.v),Number(k.T),Number(k.q),Number(k.n),Number(k.V),Number(k.Q),Number(k.B||0)];
     if(!row.every(Number.isFinite))return;
-    if(k.i==='15m'&&!k.x){const completed=rows.filter(x=>Number(x[6])<Date.now()&&Number(x[0])!==row[0]);if(completed.length>=34){const liveReading=calculateMacdSnapshot([...completed,row]);if(liveReading)macdLive15mReadings.set(key,liveReading);}if(oiu15mConfirmMode==='live')renderBoxes();return;}
-    if(k.x!==true)return;
-    if(k.i==='15m')macdLive15mReadings.delete(key);
-    macdLastClosedCandleAt=Date.now();
     const pos=rows.findIndex(x=>Number(x[0])===row[0]);if(pos>=0)rows[pos]=row;else rows.push(row);
     rows.sort((a,b)=>Number(a[0])-Number(b[0]));if(rows.length>120)rows.splice(0,rows.length-120);
     macdCandles.set(key,rows);calculateMacd(key);renderBoxes();
@@ -2342,31 +2253,14 @@ updateUniverseControls();
    // Preserve the existing live MACD WebSocket architecture.
    for(let i=0;i<total;i++)connectMacdChunk(i,symbols.slice(i*chunkSize,(i+1)*chunkSize),nextGeneration);
    renderBoxes();
-   queueMissingMacdSeeds(symbols,tfs,nextGeneration,macdAlertCoins.map(x=>x.symbol),redMacdCoins.map(x=>x.symbol));
+   const needed=symbols.flatMap(symbol=>tfs.map(tf=>({symbol,tf}))).filter(x=>!macdSeeded.has(x.symbol+'|'+x.tf));
+   let seedIndex=0;
+   void Promise.all(Array.from({length:6},async()=>{while(seedIndex<needed.length&&running&&nextGeneration===macdGeneration){const item=needed[seedIndex++];await seedMacdPair(item.symbol,item.tf,nextGeneration);}}));
   }else if(!macdSockets.size&&symbols.length&&running){
    const nextGeneration=macdGeneration,chunkSize=25,total=Math.ceil(symbols.length/chunkSize);
    macdSubscribedCoins=symbols.length;macdSubscribedTfCount=tfs.length;macdPlannedConnections=total;renderWsDiagnostic();
    for(let i=0;i<total;i++)connectMacdChunk(i,symbols.slice(i*chunkSize,(i+1)*chunkSize),nextGeneration);
-   queueMissingMacdSeeds(symbols,tfs,nextGeneration,macdAlertCoins.map(x=>x.symbol),redMacdCoins.map(x=>x.symbol));
-  }else if(running&&symbols.length){
-   // Candidate-first retry; remaining eligible-market history continues in the background.
-   queueMissingMacdSeeds(symbols,tfs,macdGeneration,macdAlertCoins.map(x=>x.symbol),redMacdCoins.map(x=>x.symbol));
   }
- }
- function queueMissingMacdSeeds(symbols,tfs,generation,prioritySymbols=[],redSymbols=[]){
-  const priority=new Set(prioritySymbols),redOnly=new Set(redSymbols.filter(symbol=>!priority.has(symbol))),now=Date.now();
-  const tasks=[...prioritySymbols.flatMap(symbol=>tfs.map(tf=>({symbol,tf}))),...redOnly.flatMap(symbol=>RED_MACD_TFS.map(tf=>({symbol,tf})))];
-  const seen=new Set(),needed=tasks.filter(x=>{
-   const key=x.symbol+'|'+x.tf;if(seen.has(key))return false;seen.add(key);
-   const status=macdSeedStatus.get(key);
-   if(macdSeeded.has(key)||macdSeedInFlight.has(generation+'|'+key)||status?.state==='SEEDING')return false;
-   if((status?.state==='FAILED'||status?.state==='QUEUED')&&Number(status.nextRetry)>now)return false;
-   return true;
-  });
-  for(const item of needed){const key=item.symbol+'|'+item.tf,old=macdSeedStatus.get(key)||{attempts:0};macdSeedStatus.set(key,{...old,state:'QUEUED',error:old.error||'',updated:now});}
-  renderWsDiagnostic();renderBoxes();if(!needed.length)return;
-  let seedIndex=0;const workers=Math.max(1,Math.min(20,Math.floor(Number($('oiuMacdSeedWorkers')?.value)||8)));
-  void Promise.all(Array.from({length:workers},async()=>{while(seedIndex<needed.length&&running&&generation===macdGeneration){const item=needed[seedIndex++];await seedMacdPair(item.symbol,item.tf,generation);}}));
  }
  async function scan(forceUniverse=false){
   if(busy)return;busy=true;
@@ -2382,10 +2276,10 @@ updateUniverseControls();
  $('oiuStart').onclick=()=>{if(running)return;running=true;$('oiuStart').disabled=true;$('oiuStop').disabled=false;scan(true).finally(()=>{if(running)timer=setTimeout(schedule,Math.max(30000,Number($('oiuRefresh').value)||30000));});};
  $('oiuStop').onclick=()=>{running=false;if(timer)clearTimeout(timer);timer=null;stopVolumeFeeds();stopMacdSockets();$('oiuStart').disabled=false;$('oiuStop').disabled=true;$('oiuStatus').textContent='Stopped · universe and box contents retained';macdPlannedConnections=0;renderBoxes();};
  $('oiuScanNow').onclick=()=>scan(true);
- $('oiuClear').onclick=()=>{universe=[];bearishUniverse=[];volumeUniverse=[];macdBullCoins=[];macdBearCoins=[];macdAlertCoins=[];universeAt=0;stopVolumeFeeds();stopMacdSockets();macdSymbolsKey='';macdReadings.clear();macdCandles.clear();macdSeeded.clear();macdSeedStatus.clear();macdSubscribedCoins=0;macdSubscribedTfCount=0;macdPlannedConnections=0;renderUniverse();$('oiuStatus').textContent='Boxes cleared · scan to rebuild the 24h OI universe';};
+ $('oiuClear').onclick=()=>{universe=[];universeAt=0;stopVolumeFeeds();stopMacdSockets();macdSymbolsKey='';macdReadings.clear();macdCandles.clear();macdSeeded.clear();macdSubscribedCoins=0;macdSubscribedTfCount=0;macdPlannedConnections=0;renderUniverse();$('oiuStatus').textContent='Boxes cleared · scan to rebuild the 24h OI universe';};
  document.querySelectorAll('#oiuTfSelectors input').forEach(el=>el.addEventListener('change',()=>{macdSymbolsKey='';if(running)syncMacdFeeds();else renderBoxes();}));
  $('oiuThreshold').addEventListener('change',()=>{universeAt=0;if(running)scan(true);});
-  $('oiuMacdRequireOi').addEventListener('change',()=>{updateFeatureUniverses();universeAt=0;if(running)scan(true);else renderBoxes();});
+  for(const id of ['oiuRedMacdRequireOi','oiuMacdRequireOi'])$(id).addEventListener('change',()=>{updateFeatureUniverses();universeAt=0;if(running)scan(true);else renderBoxes();});
  $('oiuVolumeGate5mMin').addEventListener('change',()=>{universeAt=0;if(running)scan(true);});
  $('oiuVolumeGateMin').addEventListener('change',()=>{universeAt=0;if(running)scan(true);});
  $('oiuMacdCandleLimit').addEventListener('input',()=>renderBoxes());
@@ -2398,23 +2292,19 @@ updateUniverseControls();
  $('oiuBull15mStEnabled').addEventListener('change',()=>renderBoxes());
  $('oiuBull15mMacdEnabled').addEventListener('change',()=>renderBoxes());
  $('oiuBull15mMacdMaxCandles').addEventListener('input',()=>renderBoxes());
- function update15mConfirmModeButton(){const b=$('oiu15mConfirmMode');if(!b)return;b.textContent=oiu15mConfirmMode.toUpperCase();b.className=oiu15mConfirmMode==='live'?'mode-live':'mode-closed';b.title=oiu15mConfirmMode==='live'?'Use the forming 15m candle for MACD confirmation':'Use the last completed 15m candle for MACD confirmation';}
- $('oiu15mConfirmMode').addEventListener('click',()=>{oiu15mConfirmMode=oiu15mConfirmMode==='closed'?'live':'closed';update15mConfirmModeButton();saveOiuSettings();renderBoxes();});
   $('oiuRedMacd5mRsi').addEventListener('input',()=>renderBoxes());
   $('oiuRedMacd15mRsi').addEventListener('input',()=>renderBoxes());
  const OIU_SETTINGS_KEY='shortHunterOiUniverseSettings_v1';
  function saveOiuSettings(){
-  const settings={confirm15mMode:oiu15mConfirmMode,macdRequireOi:$('oiuMacdRequireOi').checked,threshold:$('oiuThreshold').value,volumeGate5mMin:$('oiuVolumeGate5mMin').value,volumeGateMin:$('oiuVolumeGateMin').value,candleLimit:$('oiuMacdCandleLimit').value,maxDisplayMinutes:$('oiuMacdMaxDisplayMinutes').value,priceLimit:$('oiuPriceChangeLimit').value,refresh:$('oiuRefresh').value,seedWorkers:$('oiuMacdSeedWorkers').value,timeframes:enabledTFs(),redMacd5mRsi:$('oiuRedMacd5mRsi').value,redMacd15mRsi:$('oiuRedMacd15mRsi').value,macdDirectionFilter:$('oiuMacdDirectionFilter').value,bearishRsiThreshold:$('oiuBearishRsiThreshold').value,bullishRsiThreshold:$('oiuBullishRsiThreshold').value,bull15mStEnabled:$('oiuBull15mStEnabled').checked,bull15mMacdEnabled:$('oiuBull15mMacdEnabled').checked,bull15mMacdMaxCandles:$('oiuBull15mMacdMaxCandles').value};
+  const settings={redMacdRequireOi:$('oiuRedMacdRequireOi').checked,macdRequireOi:$('oiuMacdRequireOi').checked,threshold:$('oiuThreshold').value,volumeGate5mMin:$('oiuVolumeGate5mMin').value,volumeGateMin:$('oiuVolumeGateMin').value,candleLimit:$('oiuMacdCandleLimit').value,maxDisplayMinutes:$('oiuMacdMaxDisplayMinutes').value,priceLimit:$('oiuPriceChangeLimit').value,refresh:$('oiuRefresh').value,timeframes:enabledTFs(),redMacd5mRsi:$('oiuRedMacd5mRsi').value,redMacd15mRsi:$('oiuRedMacd15mRsi').value,macdDirectionFilter:$('oiuMacdDirectionFilter').value,bearishRsiThreshold:$('oiuBearishRsiThreshold').value,bullishRsiThreshold:$('oiuBullishRsiThreshold').value,bull15mStEnabled:$('oiuBull15mStEnabled').checked,bull15mMacdEnabled:$('oiuBull15mMacdEnabled').checked,bull15mMacdMaxCandles:$('oiuBull15mMacdMaxCandles').value};
   try{localStorage.setItem(OIU_SETTINGS_KEY,JSON.stringify(settings));$('oiuStatus').textContent='24H OI Universe settings saved on this device · '+stamp(Date.now());}
   catch(error){$('oiuStatus').textContent='Could not save settings · '+String(error&&error.message||error);}
  }
  function loadOiuSettings(){
-  update15mConfirmModeButton();
   try{
    const raw=localStorage.getItem(OIU_SETTINGS_KEY);if(!raw)return;
    const settings=JSON.parse(raw);if(!settings||typeof settings!=='object')return;
-   
-   if(settings.confirm15mMode==='live'||settings.confirm15mMode==='closed'){oiu15mConfirmMode=settings.confirm15mMode;update15mConfirmModeButton();}
+   if(settings.redMacdRequireOi!==undefined)$('oiuRedMacdRequireOi').checked=!!settings.redMacdRequireOi;
    if(settings.macdRequireOi!==undefined)$('oiuMacdRequireOi').checked=!!settings.macdRequireOi;
    if(settings.threshold!==undefined)$('oiuThreshold').value=String(settings.threshold);
    if(settings.volumeGate5mMin!==undefined)$('oiuVolumeGate5mMin').value=String(settings.volumeGate5mMin);
@@ -2429,13 +2319,11 @@ updateUniverseControls();
    if(settings.bull15mMacdEnabled!==undefined)$('oiuBull15mMacdEnabled').checked=!!settings.bull15mMacdEnabled;
    if(settings.bull15mMacdMinCandles!==undefined)$('oiuBull15mMacdMaxCandles').value=String(settings.bull15mMacdMinCandles);
    if(settings.refresh!==undefined)$('oiuRefresh').value=String(settings.refresh);
-   if(settings.seedWorkers!==undefined)$('oiuMacdSeedWorkers').value=String(Math.max(1,Math.min(20,Math.floor(Number(settings.seedWorkers)||8))));
     if(settings.redMacd5mRsi!==undefined)$('oiuRedMacd5mRsi').value=String(settings.redMacd5mRsi);
     if(settings.redMacd15mRsi!==undefined)$('oiuRedMacd15mRsi').value=String(settings.redMacd15mRsi);
    if(Array.isArray(settings.timeframes))document.querySelectorAll('#oiuTfSelectors input').forEach(el=>el.checked=settings.timeframes.includes(el.value));
   }catch(error){}
  }
- $('oiuMacdSeedWorkers').addEventListener('change',()=>{const v=Math.max(1,Math.min(20,Math.floor(Number($('oiuMacdSeedWorkers').value)||8)));$('oiuMacdSeedWorkers').value=String(v);saveOiuSettings();});
  $('oiuSaveSettings').addEventListener('click',saveOiuSettings);
  loadOiuSettings();
  renderUniverse();
