@@ -1959,8 +1959,8 @@ updateUniverseControls();
  </div>
  <section class="panel" style="margin:14px 0;border-color:#7d3944">
   <div class="row" style="justify-content:space-between"><h2 style="font-size:15px;margin:0">RED MACD MONITOR</h2><span class="status" id="oiuRedMacdStatus">Waiting for 24H OI universe</span></div>
-  <p class="note">Monitors completed-candle MACD / Supertrend conditions. The OI gate below controls whether this monitor is limited to the qualifying 24H OI Universe.</p>
-  <label class="status"><input id="oiuRedMacdRequireOi" type="checkbox" checked> Require 24H OI qualification for Red MACD Monitor</label>
+  <p class="note">Uses only active Binance USDⓈ-M USDT contracts with at least $2 million in 24h quote volume. No OI or rolling-volume qualification is applied to this monitor.</p>
+  
   <div class="oiu-red-macd">
    <div class="oiu-red-macd-column"><div class="oiu-red-macd-filter"><label class="note" for="oiuRedMacd5mRsi">Minimum 5m RSI (14)</label><input id="oiuRedMacd5mRsi" type="number" min="0" max="100" step="0.1" value="55"></div><div class="oiu-red-macd-card"><h3>5m RED MACD <span class="status" id="oiuRedMacd5mCount">0</span></h3><div class="oiu-red-macd-list" id="oiuRedMacd5m"><div class="empty">Waiting for candle data</div></div></div></div>
    <div class="oiu-red-macd-column"><div class="oiu-red-macd-filter"><label class="note" for="oiuRedMacd15mRsi">Minimum 15m RSI (14)</label><input id="oiuRedMacd15mRsi" type="number" min="0" max="100" step="0.1" value="55"></div><div class="oiu-red-macd-card"><h3>15m RED MACD <span class="status" id="oiuRedMacd15mCount">0</span></h3><div class="oiu-red-macd-list" id="oiuRedMacd15m"><div class="empty">Waiting for candle data</div></div></div></div>
@@ -2084,7 +2084,7 @@ updateUniverseControls();
    target.innerHTML=rows.length?rows.map(x=>'<div class="oiu-red-macd-row"><strong>'+x.symbol+'</strong><span class="oiu-red-macd-value">RSI '+x.rsi.toFixed(1)+' · '+(x.macdRed?'MACD RED':'')+(x.macdRed&&x.stRed?' + ':'')+(x.stRed?'ST RED':'')+'</span></div>').join(''):'<div class="empty">No coins meet (red '+tf+' MACD OR red '+tf+' ST) + RSI ≥ '+threshold+'</div>';
   }
   const status=$('oiuRedMacdStatus');
-  if(status)status.textContent=redMacdCoins.length+' monitored coins · '+($('oiuRedMacdRequireOi').checked?'24H OI gate ON':'24H OI gate OFF')+' · completed candles · (MACD red OR same-timeframe ST red) + RSI(14)';
+  if(status)status.textContent=redMacdCoins.length+' monitored coins · ≥ $2M 24h quote volume · no OI / rolling-volume gate · completed candles · (MACD red OR same-timeframe ST red) + RSI(14)';
  }
  function renderBoxes(){
   const selected=new Set(enabledTFs());
@@ -2118,8 +2118,7 @@ updateUniverseControls();
   renderBoxes();
  }
  function updateFeatureUniverses(){
-  const redNeedsOi=$('oiuRedMacdRequireOi').checked,macdNeedsOi=$('oiuMacdRequireOi').checked;
-  redMacdCoins=redNeedsOi?universe:volumeUniverse;
+  const macdNeedsOi=$('oiuMacdRequireOi').checked;
   macdAlertCoins=macdNeedsOi?universe:volumeUniverse;
  }
  async function refreshUniverse(force=false){
@@ -2131,6 +2130,7 @@ updateUniverseControls();
   const markMap=new Map(marks.map(x=>[x.symbol,{price:Number(x.markPrice),time:Number(x.time)}]));
   const eligibleTickers=tickers.filter(t=>eligible.has(t.symbol)&&Number(t.quoteVolume)>=minVol);
   const symbols=eligibleTickers.map(t=>t.symbol).sort();
+   redMacdCoins=eligibleTickers.map(t=>({symbol:t.symbol,quoteVolume:Number(t.quoteVolume)||0}));
   const quoteVolumeMap=new Map(eligibleTickers.map(t=>[t.symbol,Number(t.quoteVolume)||0]));
   const hits=[];let done=0,errors=0;
   await mapLimit(symbols,20,async symbol=>{
@@ -2148,8 +2148,8 @@ updateUniverseControls();
   });
   // The diagnostic universe starts only after both upstream checks: 24h quote volume and 24h OI increase.
   const oiQualified=hits.sort((a,b)=>b.change-a.change);
-  const useAllEligible=!$('oiuRedMacdRequireOi').checked||!$('oiuMacdRequireOi').checked;
-  volumeDiagSymbols=useAllEligible?symbols:oiQualified.map(x=>x.symbol);
+  const volumeDiagSymbolsForMacd=!$('oiuMacdRequireOi').checked?symbols:oiQualified.map(x=>x.symbol);
+  volumeDiagSymbols=volumeDiagSymbolsForMacd;
   volumeDiagQuoteVol=quoteVolumeMap;
   if(running)await syncVolumeDiagnosticFeeds(volumeDiagSymbols);
   const volumeGate5mMin=Math.max(0,Number($('oiuVolumeGate5mMin').value)||0);
@@ -2279,7 +2279,7 @@ updateUniverseControls();
  $('oiuClear').onclick=()=>{universe=[];universeAt=0;stopVolumeFeeds();stopMacdSockets();macdSymbolsKey='';macdReadings.clear();macdCandles.clear();macdSeeded.clear();macdSubscribedCoins=0;macdSubscribedTfCount=0;macdPlannedConnections=0;renderUniverse();$('oiuStatus').textContent='Boxes cleared · scan to rebuild the 24h OI universe';};
  document.querySelectorAll('#oiuTfSelectors input').forEach(el=>el.addEventListener('change',()=>{macdSymbolsKey='';if(running)syncMacdFeeds();else renderBoxes();}));
  $('oiuThreshold').addEventListener('change',()=>{universeAt=0;if(running)scan(true);});
-  for(const id of ['oiuRedMacdRequireOi','oiuMacdRequireOi'])$(id).addEventListener('change',()=>{updateFeatureUniverses();universeAt=0;if(running)scan(true);else renderBoxes();});
+  $('oiuMacdRequireOi').addEventListener('change',()=>{updateFeatureUniverses();universeAt=0;if(running)scan(true);else renderBoxes();});
  $('oiuVolumeGate5mMin').addEventListener('change',()=>{universeAt=0;if(running)scan(true);});
  $('oiuVolumeGateMin').addEventListener('change',()=>{universeAt=0;if(running)scan(true);});
  $('oiuMacdCandleLimit').addEventListener('input',()=>renderBoxes());
@@ -2296,7 +2296,7 @@ updateUniverseControls();
   $('oiuRedMacd15mRsi').addEventListener('input',()=>renderBoxes());
  const OIU_SETTINGS_KEY='shortHunterOiUniverseSettings_v1';
  function saveOiuSettings(){
-  const settings={redMacdRequireOi:$('oiuRedMacdRequireOi').checked,macdRequireOi:$('oiuMacdRequireOi').checked,threshold:$('oiuThreshold').value,volumeGate5mMin:$('oiuVolumeGate5mMin').value,volumeGateMin:$('oiuVolumeGateMin').value,candleLimit:$('oiuMacdCandleLimit').value,maxDisplayMinutes:$('oiuMacdMaxDisplayMinutes').value,priceLimit:$('oiuPriceChangeLimit').value,refresh:$('oiuRefresh').value,timeframes:enabledTFs(),redMacd5mRsi:$('oiuRedMacd5mRsi').value,redMacd15mRsi:$('oiuRedMacd15mRsi').value,macdDirectionFilter:$('oiuMacdDirectionFilter').value,bearishRsiThreshold:$('oiuBearishRsiThreshold').value,bullishRsiThreshold:$('oiuBullishRsiThreshold').value,bull15mStEnabled:$('oiuBull15mStEnabled').checked,bull15mMacdEnabled:$('oiuBull15mMacdEnabled').checked,bull15mMacdMaxCandles:$('oiuBull15mMacdMaxCandles').value};
+  const settings={macdRequireOi:$('oiuMacdRequireOi').checked,threshold:$('oiuThreshold').value,volumeGate5mMin:$('oiuVolumeGate5mMin').value,volumeGateMin:$('oiuVolumeGateMin').value,candleLimit:$('oiuMacdCandleLimit').value,maxDisplayMinutes:$('oiuMacdMaxDisplayMinutes').value,priceLimit:$('oiuPriceChangeLimit').value,refresh:$('oiuRefresh').value,timeframes:enabledTFs(),redMacd5mRsi:$('oiuRedMacd5mRsi').value,redMacd15mRsi:$('oiuRedMacd15mRsi').value,macdDirectionFilter:$('oiuMacdDirectionFilter').value,bearishRsiThreshold:$('oiuBearishRsiThreshold').value,bullishRsiThreshold:$('oiuBullishRsiThreshold').value,bull15mStEnabled:$('oiuBull15mStEnabled').checked,bull15mMacdEnabled:$('oiuBull15mMacdEnabled').checked,bull15mMacdMaxCandles:$('oiuBull15mMacdMaxCandles').value};
   try{localStorage.setItem(OIU_SETTINGS_KEY,JSON.stringify(settings));$('oiuStatus').textContent='24H OI Universe settings saved on this device · '+stamp(Date.now());}
   catch(error){$('oiuStatus').textContent='Could not save settings · '+String(error&&error.message||error);}
  }
@@ -2304,7 +2304,7 @@ updateUniverseControls();
   try{
    const raw=localStorage.getItem(OIU_SETTINGS_KEY);if(!raw)return;
    const settings=JSON.parse(raw);if(!settings||typeof settings!=='object')return;
-   if(settings.redMacdRequireOi!==undefined)$('oiuRedMacdRequireOi').checked=!!settings.redMacdRequireOi;
+   
    if(settings.macdRequireOi!==undefined)$('oiuMacdRequireOi').checked=!!settings.macdRequireOi;
    if(settings.threshold!==undefined)$('oiuThreshold').value=String(settings.threshold);
    if(settings.volumeGate5mMin!==undefined)$('oiuVolumeGate5mMin').value=String(settings.volumeGate5mMin);
