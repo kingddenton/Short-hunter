@@ -110,6 +110,7 @@ body .alert-entry > .alert-change.change-neutral{
 .oiu-controls input,.oiu-controls select{background:#0b1020;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:8px;max-width:110px}
 .oiu-tf-selectors{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}
 .oiu-tf-selectors label{display:flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:7px;padding:6px 9px;background:#0e1729}
+.oiu-rsi-filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:10px 0}.oiu-rsi-filter{display:flex;align-items:center;justify-content:space-between;gap:6px;border:1px solid var(--line);border-radius:7px;padding:7px;background:#0e1729;min-width:0}.oiu-rsi-filter strong{font-size:12px;white-space:nowrap}.oiu-rsi-filter-fields{display:flex;align-items:center;gap:4px;min-width:0}.oiu-rsi-filter-fields input{width:52px;min-width:0;background:#0b1020;color:var(--text);border:1px solid var(--line);border-radius:5px;padding:5px;font-size:12px}.oiu-rsi-filter-fields span{font-size:11px;color:var(--muted)}@media(max-width:520px){.oiu-rsi-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.oiu-rsi-filter{padding:6px}.oiu-rsi-filter-fields input{width:46px}}
 .oiu-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:320px;align-items:stretch;gap:9px;margin-top:12px}
 .oiu-red-macd{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}.oiu-red-macd-column{display:flex;flex-direction:column;gap:6px;min-width:0}.oiu-red-macd-filter{display:flex;align-items:center;gap:8px;min-height:34px}.oiu-red-macd-filter input{width:90px;background:#0b1020;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px}.oiu-red-macd-card{background:#0e1729;border:1px solid #7d3944;border-radius:9px;padding:10px;min-width:0;height:330px;min-height:0;display:flex;flex-direction:column;overflow:hidden}.oiu-red-macd-card h3{margin:0 0 8px;color:var(--red);font-size:14px;flex:0 0 auto}.oiu-red-macd-card>label,.oiu-red-macd-card>input{flex:0 0 auto}.oiu-red-macd-list{flex:1 1 auto;min-height:0;max-height:none;overflow:auto;overscroll-behavior:contain}.oiu-red-macd-row{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid #24314a;font-size:13px}.oiu-red-macd-row:first-child{border-top:0}.oiu-red-macd-row strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.oiu-red-macd-value{color:var(--red);font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:800}@media(max-width:520px){.oiu-red-macd-card{padding:7px}.oiu-red-macd{gap:7px}}
 .oiu-card{background:#0e1729;border:1px solid var(--line);border-radius:9px;padding:10px;min-width:0;height:320px;min-height:0;display:flex;flex-direction:column;overflow:hidden}
@@ -1957,6 +1958,17 @@ updateUniverseControls();
  <div class="oiu-tf-selectors" id="oiuTfSelectors">
   <label><input type="checkbox" value="1m" checked>1m</label><label><input type="checkbox" value="3m" checked>3m</label><label><input type="checkbox" value="5m" checked>5m</label><label><input type="checkbox" value="15m" checked>15m</label><label><input type="checkbox" value="30m" checked>30m</label><label><input type="checkbox" value="1h" checked>1h</label><label><input type="checkbox" value="4h" checked>4h</label><label><input type="checkbox" value="6h" checked>6h</label>
  </div>
+ <div class="status" style="margin-top:8px">Independent RSI(14) range filters for each timeframe (inclusive)</div>
+ <div class="oiu-rsi-filters" id="oiuRsiFilters">
+  <div class="oiu-rsi-filter"><strong>1m</strong><div class="oiu-rsi-filter-fields"><input id="oiuRsiMin_1m" type="number" min="0" max="100" step="0.1" value="0" aria-label="1m minimum RSI"><span>to</span><input id="oiuRsiMax_1m" type="number" min="0" max="100" step="0.1" value="100" aria-label="1m maximum RSI"></div></div>
+  <div class="oiu-rsi-filter"><strong>3m</strong><div class="oiu-rsi-filter-fields"><input id="oiuRsiMin_3m" type="number" min="0" max="100" step="0.1" value="0" aria-label="3m minimum RSI"><span>to</span><input id="oiuRsiMax_3m" type="number" min="0" max="100" step="0.1" value="100" aria-label="3m maximum RSI"></div></div>
+  <div class="oiu-rsi-filter"><strong>5m</strong><div class="oiu-rsi-filter-fields"><input id="oiuRsiMin_5m" type="number" min="0" max="100" step="0.1" value="0" aria-label="5m minimum RSI"><span>to</span><input id="oiuRsiMax_5m" type="number" min="0" max="100" step="0.1" value="100" aria-label="5m maximum RSI"></div></div>
+  <div class="oiu-rsi-filter"><strong>15m</strong><div class="oiu-rsi-filter-fields"><input id="oiuRsiMin_15m" type="number" min="0" max="100" step="0.1" value="0" aria-label="15m minimum RSI"><span>to</span><input id="oiuRsiMax_15m" type="number" min="0" max="100" step="0.1" value="100" aria-label="15m maximum RSI"></div></div>
+  <div class="oiu-rsi-filter"><strong>30m</strong><div class="oiu-rsi-filter-fields"><input id="oiuRsiMin_30m" type="number" min="0" max="100" step="0.1" value="0" aria-label="30m minimum RSI"><span>to</span><input id="oiuRsiMax_30m" type="number" min="0" max="100" step="0.1" value="100" aria-label="30m maximum RSI"></div></div>
+  <div class="oiu-rsi-filter"><strong>1h</strong><div class="oiu-rsi-filter-fields"><input id="oiuRsiMin_1h" type="number" min="0" max="100" step="0.1" value="0" aria-label="1h minimum RSI"><span>to</span><input id="oiuRsiMax_1h" type="number" min="0" max="100" step="0.1" value="100" aria-label="1h maximum RSI"></div></div>
+  <div class="oiu-rsi-filter"><strong>4h</strong><div class="oiu-rsi-filter-fields"><input id="oiuRsiMin_4h" type="number" min="0" max="100" step="0.1" value="0" aria-label="4h minimum RSI"><span>to</span><input id="oiuRsiMax_4h" type="number" min="0" max="100" step="0.1" value="100" aria-label="4h maximum RSI"></div></div>
+  <div class="oiu-rsi-filter"><strong>6h</strong><div class="oiu-rsi-filter-fields"><input id="oiuRsiMin_6h" type="number" min="0" max="100" step="0.1" value="0" aria-label="6h minimum RSI"><span>to</span><input id="oiuRsiMax_6h" type="number" min="0" max="100" step="0.1" value="100" aria-label="6h maximum RSI"></div></div>
+ </div>
  <section class="panel" style="margin:14px 0;border-color:#7d3944">
   <div class="row" style="justify-content:space-between"><h2 style="font-size:15px;margin:0">RED MACD MONITOR</h2><span class="status" id="oiuRedMacdStatus">Waiting for 24H OI universe</span></div>
   <p class="note">Monitors completed-candle MACD / Supertrend conditions. The OI gate below controls whether this monitor is limited to the qualifying 24H OI Universe.</p>
@@ -2094,9 +2106,12 @@ updateUniverseControls();
    const rows=coins.map(coin=>({coin,rsi:oiuRsiValue(coin.symbol,tf)}));
    const ready=rows.filter(x=>Number.isFinite(x.rsi));
    const pending=rows.length-ready.length;
-   const html=ready.map(x=>'<div class="oiu-macd-alert"><strong>'+x.coin.symbol+'</strong><span class="oiu-macd-rsi">'+x.rsi.toFixed(2)+'</span><span class="oiu-macd-change">RSI(14)</span><span class="oiu-macd-count">LIVE</span></div>').join('');
-   card.innerHTML='<h3>'+tf+' · RSI <span class="status">'+ready.length+'/'+rows.length+'</span></h3>'+
-    (selected.has(tf)?'<div class="oiu-macd-side" style="flex:1 1 auto;min-height:0;overflow:auto">'+(html||'<div class="empty">Waiting for RSI candle data</div>')+(pending?'<div class="empty">'+pending+' coins awaiting RSI candle history</div>':'')+'</div>':'<div class="empty">Timeframe disabled</div>');
+   const minValue=Number($('oiuRsiMin_'+tf)?.value??0),maxValue=Number($('oiuRsiMax_'+tf)?.value??100);
+   const boundsValid=Number.isFinite(minValue)&&Number.isFinite(maxValue)&&minValue>=0&&maxValue<=100&&minValue<=maxValue;
+   const filtered=boundsValid?ready.filter(x=>x.rsi>=minValue&&x.rsi<=maxValue):[];
+   const html=filtered.map(x=>'<div class="oiu-macd-alert"><strong>'+x.coin.symbol+'</strong><span class="oiu-macd-rsi">'+x.rsi.toFixed(2)+'</span><span class="oiu-macd-change">RSI(14)</span><span class="oiu-macd-count">LIVE</span></div>').join('');
+   card.innerHTML='<h3>'+tf+' · RSI <span class="status">'+filtered.length+'/'+rows.length+'</span></h3>'+
+    (selected.has(tf)?'<div class="oiu-macd-side" style="flex:1 1 auto;min-height:0;overflow:auto">'+(!boundsValid?'<div class="empty">Set a valid RSI range from 0 to 100</div>':(html||'<div class="empty">No coins in RSI range '+minValue+'–'+maxValue+'</div>'))+(pending?'<div class="empty">'+pending+' coins awaiting RSI candle history</div>':'')+'</div>':'<div class="empty">Timeframe disabled</div>');
   }
   const diag=$('oiuMacdStatus');
   if(diag)diag.textContent='RSI(14) · Binance candle WebSocket · '+macdSocketOpen+'/'+macdSockets.size+' connections · history seeded '+macdSeeded.size+' · last candle '+(macdUpdatedAt?stamp(macdUpdatedAt):'waiting')+' · '+macdErrors+' candle seed errors';
@@ -2273,6 +2288,7 @@ updateUniverseControls();
   for(const id of ['oiuRedMacdRequireOi','oiuMacdRequireOi'])$(id).addEventListener('change',()=>{updateFeatureUniverses();universeAt=0;if(running)scan(true);else renderBoxes();});
  $('oiuVolumeGate5mMin').addEventListener('change',()=>{universeAt=0;if(running)scan(true);});
  $('oiuVolumeGateMin').addEventListener('change',()=>{universeAt=0;if(running)scan(true);});
+ document.querySelectorAll('#oiuRsiFilters input').forEach(el=>el.addEventListener('input',()=>renderBoxes()));
  $('oiuMacdCandleLimit').addEventListener('input',()=>renderBoxes());
  $('oiuMacdMaxDisplayMinutes').addEventListener('input',()=>renderBoxes());
  setInterval(renderBoxes,1000);
@@ -2287,7 +2303,7 @@ updateUniverseControls();
   $('oiuRedMacd15mRsi').addEventListener('input',()=>renderBoxes());
  const OIU_SETTINGS_KEY='shortHunterOiUniverseSettings_v1';
  function saveOiuSettings(){
-  const settings={redMacdRequireOi:$('oiuRedMacdRequireOi').checked,macdRequireOi:$('oiuMacdRequireOi').checked,threshold:$('oiuThreshold').value,volumeGate5mMin:$('oiuVolumeGate5mMin').value,volumeGateMin:$('oiuVolumeGateMin').value,candleLimit:$('oiuMacdCandleLimit').value,maxDisplayMinutes:$('oiuMacdMaxDisplayMinutes').value,priceLimit:$('oiuPriceChangeLimit').value,refresh:$('oiuRefresh').value,timeframes:enabledTFs(),redMacd5mRsi:$('oiuRedMacd5mRsi').value,redMacd15mRsi:$('oiuRedMacd15mRsi').value,macdDirectionFilter:$('oiuMacdDirectionFilter').value,bearishRsiThreshold:$('oiuBearishRsiThreshold').value,bullishRsiThreshold:$('oiuBullishRsiThreshold').value,bull15mStEnabled:$('oiuBull15mStEnabled').checked,bull15mMacdEnabled:$('oiuBull15mMacdEnabled').checked,bull15mMacdMaxCandles:$('oiuBull15mMacdMaxCandles').value};
+  const settings={redMacdRequireOi:$('oiuRedMacdRequireOi').checked,macdRequireOi:$('oiuMacdRequireOi').checked,threshold:$('oiuThreshold').value,volumeGate5mMin:$('oiuVolumeGate5mMin').value,volumeGateMin:$('oiuVolumeGateMin').value,candleLimit:$('oiuMacdCandleLimit').value,maxDisplayMinutes:$('oiuMacdMaxDisplayMinutes').value,priceLimit:$('oiuPriceChangeLimit').value,refresh:$('oiuRefresh').value,timeframes:enabledTFs(),rsiFilters:Object.fromEntries(TFS.map(tf=>[tf,{min:$('oiuRsiMin_'+tf).value,max:$('oiuRsiMax_'+tf).value}])),redMacd5mRsi:$('oiuRedMacd5mRsi').value,redMacd15mRsi:$('oiuRedMacd15mRsi').value,macdDirectionFilter:$('oiuMacdDirectionFilter').value,bearishRsiThreshold:$('oiuBearishRsiThreshold').value,bullishRsiThreshold:$('oiuBullishRsiThreshold').value,bull15mStEnabled:$('oiuBull15mStEnabled').checked,bull15mMacdEnabled:$('oiuBull15mMacdEnabled').checked,bull15mMacdMaxCandles:$('oiuBull15mMacdMaxCandles').value};
   try{localStorage.setItem(OIU_SETTINGS_KEY,JSON.stringify(settings));$('oiuStatus').textContent='24H OI Universe settings saved on this device · '+stamp(Date.now());}
   catch(error){$('oiuStatus').textContent='Could not save settings · '+String(error&&error.message||error);}
  }
@@ -2312,6 +2328,7 @@ updateUniverseControls();
    if(settings.refresh!==undefined)$('oiuRefresh').value=String(settings.refresh);
     if(settings.redMacd5mRsi!==undefined)$('oiuRedMacd5mRsi').value=String(settings.redMacd5mRsi);
     if(settings.redMacd15mRsi!==undefined)$('oiuRedMacd15mRsi').value=String(settings.redMacd15mRsi);
+   if(settings.rsiFilters&&typeof settings.rsiFilters==='object')for(const tf of TFS){const f=settings.rsiFilters[tf];if(f){if(f.min!==undefined)$('oiuRsiMin_'+tf).value=String(f.min);if(f.max!==undefined)$('oiuRsiMax_'+tf).value=String(f.max);}}
    if(Array.isArray(settings.timeframes))document.querySelectorAll('#oiuTfSelectors input').forEach(el=>el.checked=settings.timeframes.includes(el.value));
   }catch(error){}
  }
