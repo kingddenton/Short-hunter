@@ -2148,7 +2148,7 @@ updateUniverseControls();
     const liveValue=qty*price,change=(liveValue-base.value)/base.value*100;
     oiChanges.push({symbol,change,liveValue,updated:time});
    }catch(e){errors++;}
-   done++;if(done%25===0)$('oiuStatus').textContent='Building OI universe · '+done+'/'+symbols.length+' · '+hits.length+' qualifying';
+   done++;if(done%25===0)$('oiuStatus').textContent='Building OI universe · '+done+'/'+symbols.length+' · '+oiChanges.length+' OI samples';
   });
   // Build mirrored OI sets using the same 24h USD OI percentage change and threshold magnitude.
   const bullishOiQualified=oiChanges.filter(x=>x.change>threshold).sort((a,b)=>b.change-a.change);
