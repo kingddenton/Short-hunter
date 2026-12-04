@@ -2134,7 +2134,7 @@ updateUniverseControls();
     const direction=x.macd?.direction||'NEUTRAL';
     return colourFilter==='both'||(colourFilter==='green'&&direction==='BULLISH')||(colourFilter==='red'&&direction==='BEARISH');
    }):[];
-   const html=filtered.map(x=>{const direction=x.macd?.direction||'NEUTRAL',color=direction==='BULLISH'?'var(--green)':direction==='BEARISH'?'var(--red)':'var(--muted)',count=x.macd?.candleCount||0;return '<div class="oiu-macd-alert"><strong style="color:'+color+'">'+x.coin.symbol+'</strong><span class="oiu-macd-rsi">'+x.rsi.toFixed(2)+'</span><span class="oiu-macd-count">'+count+'/5</span></div>';}).join('');
+   const html=filtered.map(x=>{const direction=x.macd?.direction||'NEUTRAL',color=direction==='BULLISH'?'var(--green)':direction==='BEARISH'?'var(--red)':'var(--muted)',rsiColor=x.rsi<40?'var(--green)':x.rsi>70?'var(--red)':'#eab308',count=x.macd?.candleCount||0;return '<div class="oiu-macd-alert"><strong style="color:'+color+'">'+x.coin.symbol+'</strong><span class="oiu-macd-rsi" style="color:'+rsiColor+'">'+x.rsi.toFixed(2)+'</span><span class="oiu-macd-count">'+count+'/5</span></div>';}).join('');
    card.innerHTML='<h3>'+tf+' · RSI <span class="status">'+filtered.length+'/'+rows.length+'</span></h3>'+
     (selected.has(tf)?'<div class="oiu-macd-side" style="flex:1 1 auto;min-height:0;overflow:auto">'+(!boundsValid?'<div class="empty">Set a valid RSI range from 0 to 100</div>':(html||'<div class="empty">No coins match '+(filterMode==='colour'?'colour / RSI filter':'RSI range')+' '+minValue+'–'+maxValue+'</div>'))+(pending?'<div class="empty">'+pending+' coins awaiting RSI candle history</div>':'')+'</div>':'<div class="empty">Timeframe disabled</div>');
   }
