@@ -1921,12 +1921,12 @@ updateUniverseControls();
 <section class="panel" id="oiUniversePanel">
  <div class="row" style="justify-content:space-between"><h2 style="font-size:18px;margin:0">24H OI UNIVERSE</h2><span class="status" id="oiuStatus">Ready · waiting to scan</span></div>
  <div class="oiu-controls">
-  <label class="status" for="oiuThreshold">24h USD OI increase above (%)</label><input id="oiuThreshold" type="number" min="0" step="0.1" value="5"><label class="status" for="oiuVolumeGate5mMin">Rolling 5m volume minimum (USDT)</label><input id="oiuVolumeGate5mMin" type="number" min="0" step="50000" value="200000" style="width:105px"><label class="status" for="oiuVolumeGateMin">Rolling 15m volume minimum (USDT)</label><input id="oiuVolumeGateMin" type="number" min="0" step="50000" value="500000" style="width:105px"><span class="status">RSI period: 14</span><label class="status" for="oiuMacdMaxDisplayMinutes">Maximum alert display (minutes)</label><input id="oiuMacdMaxDisplayMinutes" type="number" min="1" max="60" step="1" value="5" style="width:70px"><label class="status" for="oiuMacdDirectionFilter">RSI monitor mode</label><span class="status">All coins shown · no RSI threshold logic yet</span><label class="status" for="oiuBearishRsiThreshold">Bearish RSI minimum (reserved)</label><input id="oiuBearishRsiThreshold" type="number" min="0" max="100" step="1" value="55" style="width:70px"><label class="status" for="oiuBullishRsiThreshold">Bullish RSI maximum (reserved)</label><input id="oiuBullishRsiThreshold" type="number" min="0" max="100" step="1" value="70" style="width:70px"><span class="status" style="font-weight:700">15m bullish HTF confirmation</span><label class="status"><input id="oiuBull15mStEnabled" type="checkbox"> Require 15m Supertrend green for bullish coins</label><label class="status"><input id="oiuBull15mMacdEnabled" type="checkbox"> Require 15m MACD positive for bullish coins</label><label class="status" for="oiuBull15mMacdMaxCandles">Maximum 15m positive MACD candles</label><input id="oiuBull15mMacdMaxCandles" type="number" min="1" max="100" step="1" value="1" style="width:70px">
-  <label class="status"><input id="oiuPriceChangeEnabled" type="checkbox" checked> Enable same-timeframe price-change gate</label><label class="status" for="oiuPriceChangeMode">Price-change mode</label><select id="oiuPriceChangeMode"><option value="symmetrical" selected>Symmetrical · either direction</option><option value="signed">Signed · same threshold for all coins</option></select><label class="status" for="oiuPriceChangeLimit">Price-change threshold (%)</label><input id="oiuPriceChangeLimit" type="number" min="-20" max="20" step="0.1" value="0.2" style="width:78px">
+  <label class="status" for="oiuThreshold">24h USD OI increase above (%)</label><input id="oiuThreshold" type="number" min="0" step="0.1" value="5"><label class="status" for="oiuVolumeGate5mMin">Rolling 5m volume minimum (USDT)</label><input id="oiuVolumeGate5mMin" type="number" min="0" step="50000" value="200000" style="width:105px"><label class="status" for="oiuVolumeGateMin">Rolling 15m volume minimum (USDT)</label><input id="oiuVolumeGateMin" type="number" min="0" step="50000" value="500000" style="width:105px"><span class="status">RSI period: 14</span><label class="status" for="oiuMacdMaxDisplayMinutes">Maximum alert display (minutes)</label><input id="oiuMacdMaxDisplayMinutes" type="number" min="1" max="60" step="1" value="5" style="width:70px"><label class="status" for="oiuMacdDirectionFilter">RSI monitor mode</label><span class="status">All coins shown · no RSI threshold logic yet</span><label class="status" for="oiuBearishRsiThreshold">Bearish RSI minimum (reserved)</label><input id="oiuBearishRsiThreshold" type="number" min="0" max="100" step="1" value="55" style="width:70px"><label class="status" for="oiuBullishRsiThreshold">Bullish RSI maximum (reserved)</label><input id="oiuBullishRsiThreshold" type="number" min="0" max="100" step="1" value="70" style="width:70px"><span class="status" style="font-weight:700">15m bullish HTF confirmation</span><label class="status"><input id="oiuBull15mStEnabled" type="checkbox"> Require 15m Supertrend green for bullish coins</label><label class="status"><input id="oiuBull15mMacdEnabled" type="checkbox"> Require 15m MACD positive for bullish coins</label>
+  <label class="status"><input id="oiuPriceChangeEnabled" type="checkbox" checked> Enable same-timeframe price-change gate</label><label class="status" for="oiuPriceChangePreset">Same-timeframe price change (%)</label><select id="oiuPriceChangePreset"><option value="0.1">+0.1%</option><option value="-0.1">-0.1%</option><option value="0.2" selected>+0.2%</option><option value="-0.2">-0.2%</option><option value="custom">Enter a number</option></select><input id="oiuPriceChangeLimit" type="number" min="-20" max="20" step="0.1" value="0.2" placeholder="Custom %" style="width:100px;display:none" aria-label="Custom price-change threshold (%)">
   <label class="status" for="oiuRefresh">Refresh</label><select id="oiuRefresh"><option value="30000" selected>30 seconds</option><option value="60000">60 seconds</option><option value="120000">2 minutes</option><option value="300000">5 minutes</option></select>
   <button class="primary" type="button" id="oiuStart">Start</button><button class="stop" type="button" id="oiuStop" disabled>Stop</button><button type="button" id="oiuScanNow">Scan now</button><button type="button" id="oiuClear">Clear boxes</button><button type="button" id="oiuSaveSettings">Save settings</button>
  </div>
- <div class="note">Qualify active Binance USDⓈ-M USDT-margined contracts with 24h USD OI increase strictly above the editable threshold, at least $2m 24h quote volume, and both live rolling 5m and 15m quote volume at or above their independently editable gates. Both gates use the same aggTrade rolling buckets shown in the diagnostic; the completed-1m reference is for comparison only. Each enabled timeframe box lists every coin in the selected monitor universe with its current RSI(14), using completed Binance candles. There is no RSI threshold, direction, or alert-retention logic yet; that will be added later. The separate Red MACD Monitor is unchanged. The RSI panels apply independent RSI(14) ranges and display each coin’s same-timeframe MACD colour and consecutive MACD candle count. Optional 15m Supertrend-green and 15m MACD-positive confirmations apply only to bullish (green MACD) candidates; the 15m MACD candle-count limit is editable. These confirmations do not change OI universe membership or the separate Red MACD Monitor.</div>
+ <div class="note">Qualify active Binance USDⓈ-M USDT-margined contracts with 24h USD OI increase strictly above the editable threshold, at least $2m 24h quote volume, and both live rolling 5m and 15m quote volume at or above their independently editable gates. Both gates use the same aggTrade rolling buckets shown in the diagnostic; the completed-1m reference is for comparison only. Each enabled timeframe box lists every coin in the selected monitor universe with its current RSI(14), using completed Binance candles. There is no RSI threshold, direction, or alert-retention logic yet; that will be added later. The separate Red MACD Monitor is unchanged. The RSI panels apply independent RSI(14) ranges and display each coin’s same-timeframe MACD colour and consecutive MACD candle count. Optional 15m Supertrend-green and 15m MACD-positive confirmations apply only to bullish (green MACD) candidates. The 15m MACD confirmation requires a positive histogram only; no candle-count limit is applied. These confirmations do not change OI universe membership or the separate Red MACD Monitor.</div>
  <div class="status" id="oiuMacdStatus">REST MACD 12,26,9 · waiting for first scan</div>
  <section class="panel" id="oiuVolumeDiagnostic" style="margin:12px 0;padding:12px;border-color:#5b6d91">
 <div class="row" style="justify-content:space-between;align-items:center"><strong>LIVE ROLLING QUOTE VOLUME DIAGNOSTIC</strong><strong id="oiuVolumeState" style="color:#ffc078">STOPPED</strong></div>
@@ -2074,14 +2074,12 @@ updateUniverseControls();
  function passesPriceChangeGate(change){
   if(!$('oiuPriceChangeEnabled')?.checked)return true;
   if(!Number.isFinite(change))return false;
-  const threshold=Number($('oiuPriceChangeLimit')?.value??0.2);
+  const preset=$('oiuPriceChangePreset')?.value||'0.2';
+  const threshold=preset==='custom'?Number($('oiuPriceChangeLimit')?.value):Number(preset);
   if(!Number.isFinite(threshold))return false;
-  if($('oiuPriceChangeMode')?.value==='signed'){
-   if(threshold>0)return change>=threshold;
-   if(threshold<0)return change<=threshold;
-   return true;
-  }
-  return Math.abs(change)>=Math.abs(threshold);
+  if(threshold>0)return change>=threshold;
+  if(threshold<0)return change<=threshold;
+  return true;
  }
  function oiuRsiValue(symbol,tf,period=14){
   const rows=(macdCandles.get(symbol+'|'+tf)||[]).filter(x=>Number(x[6])<Date.now()).sort((a,b)=>Number(a[0])-Number(b[0]));
@@ -2148,8 +2146,7 @@ updateUniverseControls();
      if($('oiuBull15mStEnabled').checked&&oiuSupertrendDirection(x.coin.symbol,'15m')!==1)return false;
      if($('oiuBull15mMacdEnabled').checked){
       const htfMacd=macdReadings.get(x.coin.symbol+'|15m');
-      const maxCandles=Math.max(1,Math.min(100,Number($('oiuBull15mMacdMaxCandles').value)||1));
-      if(!htfMacd||htfMacd.direction!=='BULLISH'||htfMacd.candleCount>maxCandles)return false;
+      if(!htfMacd||htfMacd.direction!=='BULLISH')return false;
      }
     }
     if(filterMode!=='colour')return true;
@@ -2360,7 +2357,7 @@ updateUniverseControls();
  const OIU_SETTINGS_KEY='shortHunterOiUniverseSettings_v1';
  const OIU_RSI_FILTER_TFS=['1m','3m','5m','15m','30m','1h','4h','6h'];
  function saveOiuSettings(){
-  const settings={redMacdRequireOi:$('oiuRedMacdRequireOi').checked,macdRequireOi:$('oiuMacdRequireOi').checked,threshold:$('oiuThreshold').value,volumeGate5mMin:$('oiuVolumeGate5mMin').value,volumeGateMin:$('oiuVolumeGateMin').value,candleLimit:$('oiuMacdCandleLimit').value,maxDisplayMinutes:$('oiuMacdMaxDisplayMinutes').value,priceLimit:$('oiuPriceChangeLimit').value,priceChangeEnabled:$('oiuPriceChangeEnabled').checked,priceChangeMode:$('oiuPriceChangeMode').value,refresh:$('oiuRefresh').value,timeframes:enabledTFs(),rsiFilterMode:$('oiuRsiFilterMode').value,rsiColourMin:$('oiuRsiColourMin').value,rsiColourMax:$('oiuRsiColourMax').value,rsiFilters:Object.fromEntries(OIU_RSI_FILTER_TFS.map(tf=>[tf,{min:$('oiuRsiMin_'+tf).value,max:$('oiuRsiMax_'+tf).value}])),rsiColourFilter:$('oiuRsiColourFilter').value,redMacd5mRsi:$('oiuRedMacd5mRsi').value,redMacd15mRsi:$('oiuRedMacd15mRsi').value,macdDirectionFilter:$('oiuMacdDirectionFilter').value,bearishRsiThreshold:$('oiuBearishRsiThreshold').value,bullishRsiThreshold:$('oiuBullishRsiThreshold').value,bull15mStEnabled:$('oiuBull15mStEnabled').checked,bull15mMacdEnabled:$('oiuBull15mMacdEnabled').checked,bull15mMacdMaxCandles:$('oiuBull15mMacdMaxCandles').value};
+  const settings={redMacdRequireOi:$('oiuRedMacdRequireOi').checked,macdRequireOi:$('oiuMacdRequireOi').checked,threshold:$('oiuThreshold').value,volumeGate5mMin:$('oiuVolumeGate5mMin').value,volumeGateMin:$('oiuVolumeGateMin').value,candleLimit:$('oiuMacdCandleLimit').value,maxDisplayMinutes:$('oiuMacdMaxDisplayMinutes').value,priceLimit:$('oiuPriceChangeLimit').value,priceChangePreset:$('oiuPriceChangePreset').value,priceChangeEnabled:$('oiuPriceChangeEnabled').checked,refresh:$('oiuRefresh').value,timeframes:enabledTFs(),rsiFilterMode:$('oiuRsiFilterMode').value,rsiColourMin:$('oiuRsiColourMin').value,rsiColourMax:$('oiuRsiColourMax').value,rsiFilters:Object.fromEntries(OIU_RSI_FILTER_TFS.map(tf=>[tf,{min:$('oiuRsiMin_'+tf).value,max:$('oiuRsiMax_'+tf).value}])),rsiColourFilter:$('oiuRsiColourFilter').value,redMacd5mRsi:$('oiuRedMacd5mRsi').value,redMacd15mRsi:$('oiuRedMacd15mRsi').value,macdDirectionFilter:$('oiuMacdDirectionFilter').value,bearishRsiThreshold:$('oiuBearishRsiThreshold').value,bullishRsiThreshold:$('oiuBullishRsiThreshold').value,bull15mStEnabled:$('oiuBull15mStEnabled').checked,bull15mMacdEnabled:$('oiuBull15mMacdEnabled').checked};
   try{localStorage.setItem(OIU_SETTINGS_KEY,JSON.stringify(settings));$('oiuStatus').textContent='24H OI Universe settings saved on this device · '+stamp(Date.now());}
   catch(error){$('oiuStatus').textContent='Could not save settings · '+String(error&&error.message||error);}
  }
@@ -2376,14 +2373,15 @@ updateUniverseControls();
    if(settings.candleLimit!==undefined)$('oiuMacdCandleLimit').value=String(settings.candleLimit);
    if(settings.maxDisplayMinutes!==undefined)$('oiuMacdMaxDisplayMinutes').value=String(settings.maxDisplayMinutes);
    if(settings.priceLimit!==undefined)$('oiuPriceChangeLimit').value=String(settings.priceLimit);
+   if(['0.1','-0.1','0.2','-0.2','custom'].includes(settings.priceChangePreset))$('oiuPriceChangePreset').value=settings.priceChangePreset;
    if(settings.priceChangeEnabled!==undefined)$('oiuPriceChangeEnabled').checked=!!settings.priceChangeEnabled;
-   if(['symmetrical','signed'].includes(settings.priceChangeMode))$('oiuPriceChangeMode').value=settings.priceChangeMode;
+   
    if(['both','bullish','bearish'].includes(settings.macdDirectionFilter))$('oiuMacdDirectionFilter').value=settings.macdDirectionFilter;
    if(settings.bearishRsiThreshold!==undefined)$('oiuBearishRsiThreshold').value=String(settings.bearishRsiThreshold);
    if(settings.bullishRsiThreshold!==undefined)$('oiuBullishRsiThreshold').value=String(settings.bullishRsiThreshold);
    if(settings.bull15mStEnabled!==undefined)$('oiuBull15mStEnabled').checked=!!settings.bull15mStEnabled;
    if(settings.bull15mMacdEnabled!==undefined)$('oiuBull15mMacdEnabled').checked=!!settings.bull15mMacdEnabled;
-   if(settings.bull15mMacdMaxCandles!==undefined)$('oiuBull15mMacdMaxCandles').value=String(settings.bull15mMacdMaxCandles);
+   
    if(settings.refresh!==undefined)$('oiuRefresh').value=String(settings.refresh);
     if(settings.redMacd5mRsi!==undefined)$('oiuRedMacd5mRsi').value=String(settings.redMacd5mRsi);
     if(settings.redMacd15mRsi!==undefined)$('oiuRedMacd15mRsi').value=String(settings.redMacd15mRsi);
@@ -2400,6 +2398,12 @@ updateUniverseControls();
  $('oiuRsiColourFilter').addEventListener('change',()=>{renderBoxes();saveOiuSettings();});
  for(const id of ['oiuRsiColourMin','oiuRsiColourMax'])$(id).addEventListener('change',saveOiuSettings);
  loadOiuSettings();
+ const pricePreset=$('oiuPriceChangePreset');
+ const customPrice=$('oiuPriceChangeLimit');
+ const syncPricePreset=()=>{customPrice.style.display=pricePreset.value==='custom'?'inline-block':'none';};
+ pricePreset.addEventListener('change',()=>{syncPricePreset();renderBoxes();saveOiuSettings();});
+ customPrice.addEventListener('change',()=>{renderBoxes();saveOiuSettings();});
+ syncPricePreset();
  syncRsiFilterMode();
  renderUniverse();
 })();
