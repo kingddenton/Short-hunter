@@ -2308,9 +2308,10 @@ updateUniverseControls();
    if(!response.ok)throw new Error('Binance HTTP '+response.status);
    const rows=await response.json();
    if(generation!==macdGeneration)return;
-   if(!Array.isArray(rows)||rows.length<100)throw new Error('Insufficient seed candles for EMA history');
+   const minCandles=tf==='15m'?100:35;
+   if(!Array.isArray(rows)||rows.length<minCandles)throw new Error('Insufficient seed candles');
    const closed=rows.filter(x=>Number(x[6])<Date.now()).slice(-150);
-   if(closed.length<100)throw new Error('Insufficient completed candles for 15m EMA history');
+   if(closed.length<minCandles)throw new Error(tf==='15m'?'Insufficient completed candles for 15m EMA history':'Insufficient completed candles');
    // Merge REST history with any completed WebSocket candles received while seeding.
    const merged=new Map(closed.map(row=>[Number(row[0]),row]));
    for(const row of (macdCandles.get(key)||[]))merged.set(Number(row[0]),row);
