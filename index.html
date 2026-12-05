@@ -2002,6 +2002,7 @@ updateUniverseControls();
      <label class="note" style="margin-bottom:7px">Candle mode
       <select id="blueRsiCandleMode" style="margin-left:6px;background:#0b1020;color:var(--text);border:1px solid var(--line);border-radius:5px;padding:5px"><option value="closed">Closed candles</option><option value="live">Live candles</option></select>
      </label>
+     <div class="row" style="gap:6px;margin-bottom:7px"><button id="blueRsiStart" type="button" class="small-btn">Start Blue RSI</button><button id="blueRsiStop" type="button" class="small-btn" disabled>Stop</button><button id="blueRsiRefresh" type="button" class="small-btn">Refresh</button></div>
      <div class="note" id="blueRsiStatus" style="margin-bottom:7px">Independent engine · stopped</div>
      <div class="oiu-red-macd-list" id="blueRsiAlerts"><div class="empty">Waiting for Blue RSI engine</div></div>
     </div>
@@ -2543,14 +2544,14 @@ updateUniverseControls();
  async function cycle(){
   if(!active)return;
   try{await refreshUniverse(false);if(active)await syncFeeds();}catch(e){status('Blue RSI data error · '+String(e.message||e));}
-  render();if(active)loop=setTimeout(cycle,Math.max(30000,Number($('oiuRefresh')?.value)||30000));
+  render();if(active)loop=setTimeout(cycle,30000);
  }
  function start(){if(active)return;active=true;status('Starting independent RSI universe…');cycle();}
  for(const tf of TFS)$('blueRsi'+tf+'Threshold').addEventListener('input',()=>{save();render();});
  $('blueRsiCandleMode').addEventListener('change',()=>{save();render();});
- $('oiuStart').addEventListener('click',()=>setTimeout(start,0));
- $('oiuStop').addEventListener('click',()=>stop());
- $('oiuScanNow').addEventListener('click',()=>{if(active){universeAt=0;cycle();}});
+ $('blueRsiStart').addEventListener('click',()=>{start();$('blueRsiStart').disabled=true;$('blueRsiStop').disabled=false;});
+ $('blueRsiStop').addEventListener('click',()=>{stop();$('blueRsiStart').disabled=false;$('blueRsiStop').disabled=true;});
+ $('blueRsiRefresh').addEventListener('click',()=>{if(!active)start();universeAt=0;cycle();});
  $('oiuClear').addEventListener('click',()=>{stop();universe=[];universeAt=0;universeKey='';candles.clear();liveRows.clear();seeded.clear();seedFlights.clear();render();status('Blue RSI engine cleared');});
  load();render();setInterval(()=>{if(active)render();},1500);
 })();
