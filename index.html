@@ -2101,7 +2101,7 @@ updateUniverseControls();
   const closes=rows.map(x=>Number(x[4]));
   const ema=period=>{const k=2/(period+1);let value=closes.slice(0,period).reduce((a,b)=>a+b,0)/period;for(let i=period;i<closes.length;i++)value=closes[i]*k+value*(1-k);return value;};
   const e9=ema(9),e25=ema(25),e99=ema(99);
-  return {e9,e25,e99,reject:e99>e25&&e25>e9};
+  return {e9,e25,e99,reject:e99>e25&&e99>e9};
  }
  function oiuSupertrendDirection(symbol,tf){
   const rows=(macdCandles.get(symbol+'|'+tf)||[]).filter(x=>Number(x[6])<Date.now()).sort((a,b)=>Number(a[0])-Number(b[0]));
@@ -2171,7 +2171,7 @@ updateUniverseControls();
     if($('oiuBull15mEmaEnabled').checked){
      const ema=oiuEmaAlignment15m(x.coin.symbol);
      if(!ema)reasons.push('15m EMA data pending (need 100 completed candles)');
-     else if(ema.reject)reasons.push('15m EMA rejection: EMA 99 > EMA 25 > EMA 9');
+     else if(ema.reject)reasons.push('15m EMA rejection: EMA 99 is above both EMA 25 and EMA 9');
     }
     if(direction==='BULLISH'&&$('oiuBull15mMacdEnabled').checked){
      const htfMacd=macdReadings.get(x.coin.symbol+'|15m');
