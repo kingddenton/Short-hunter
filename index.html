@@ -1988,7 +1988,11 @@ updateUniverseControls();
   <div class="note">The colour and RSI range are applied across all enabled timeframe boxes. RSI is measured using each box's own timeframe.</div>
  </div>
  <section class="panel" style="margin:14px 0;border-color:#7d3944">
-  <div class="row" style="justify-content:space-between;flex-wrap:wrap"><h2 style="font-size:15px;margin:0">RED MACD MONITOR</h2><span class="status" id="oiuRedMacdStatus">Waiting for 24H OI universe</span><label class="status" for="oiuSeedWorkers">Candle history workers (1–20)</label><input id="oiuSeedWorkers" type="number" min="1" max="20" step="1" value="20" style="width:70px;background:#0b1020;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px"></div>
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 12px;margin-bottom:12px;border:1px solid #386bba;border-radius:9px;background:rgba(56,107,186,.12)">
+   <div><strong style="color:#8dbdff">CANDLE HISTORY CONCURRENT WORKERS</strong><div class="note">Controls how many historical candle requests run at the same time (1–20)</div></div>
+   <input id="oiuSeedWorkers" aria-label="Candle history concurrent workers" title="Candle history concurrent workers" type="number" min="1" max="20" step="1" value="20" style="width:90px;background:#0b1020;color:var(--text);border:1px solid #5596ed;border-radius:6px;padding:8px;font-size:16px;font-weight:700">
+  </div>
+  <div class="row" style="justify-content:space-between;flex-wrap:wrap"><h2 style="font-size:15px;margin:0">RED MACD MONITOR</h2><span class="status" id="oiuRedMacdStatus">Waiting for 24H OI universe</span></div>
   <p class="note">Monitors completed-candle MACD / Supertrend conditions. The OI gate below controls whether this monitor is limited to the qualifying 24H OI Universe.</p>
   <label class="status"><input id="oiuRedMacdRequireOi" type="checkbox" checked> Require 24H OI qualification for Red MACD Monitor</label>
   <div class="oiu-red-macd">
