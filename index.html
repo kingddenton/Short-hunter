@@ -2154,11 +2154,10 @@ updateUniverseControls();
       reasons.push(threshold>0?'Price change below required +'+threshold+'% ('+x.priceChange.toFixed(2)+'%)':threshold<0?'Price change above required '+threshold+'% ('+x.priceChange.toFixed(2)+'%)':'Price-change gate failed');
      }
     }
-    if($('oiuStConfirm_'+tf).checked&&(direction==='BULLISH'||direction==='BEARISH')){
+    if($('oiuStConfirm_'+tf).checked){
      const stDirection=oiuSupertrendDirection(x.coin.symbol,tf);
      if(stDirection===null)reasons.push('Same-timeframe Supertrend data pending');
-     else if(direction==='BULLISH'&&stDirection!==1)reasons.push('ST mismatch: bullish MACD requires green ST');
-     else if(direction==='BEARISH'&&stDirection!==-1)reasons.push('ST mismatch: bearish MACD requires red ST');
+     else if(stDirection!==1)reasons.push('ST rejected: this bullish-biased panel requires GREEN Supertrend');
     }
     if(direction==='BULLISH'&&$('oiuBull15mMacdEnabled').checked){
      const htfMacd=macdReadings.get(x.coin.symbol+'|15m');
