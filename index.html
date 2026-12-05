@@ -1593,7 +1593,7 @@ async function scan(){
      currentStates[tf].bull.set(symbol,state);
      addAlert(tf,'bull','state',state);
     }else if(currentDirection===-1&&bearishChangePass&&rsiPasses(bearRsiSeries||[],latest,bearRsiConfig,'bear')){
-     const state={symbol,time:candles[latest].closeTime,rsi:displayRsiSeries[latest]};
+     const prevClose=Number(candles[latest-1]?.c),lastClose=Number(candles[latest].c);const state={symbol,time:candles[latest].closeTime,rsi:displayRsiSeries[latest],priceChange:prevClose>0?(lastClose-prevClose)/prevClose*100:null};
      currentStates[tf].bear.set(symbol,state);
      addAlert(tf,'bear','state',state);
     }
