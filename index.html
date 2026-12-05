@@ -2009,7 +2009,7 @@ updateUniverseControls();
  <div class="note" style="margin:5px 0 8px">These are the exact coins admitted to the eight timeframe RSI panels. They remain monitored even when they do not currently pass a panel’s RSI filters.</div>
  <div style="max-height:420px;overflow:auto"><table class="oiu-universe-table"><thead><tr><th>Coin</th><th>24h USD OI change</th><th>Admission</th></tr></thead><tbody id="oiuMonitorRows"><tr><td colspan="3" class="empty">Start the monitor to build the monitored list.</td></tr></tbody></table></div>
  <section class="panel" style="margin-top:14px;padding:12px;border-color:#386b61"><div class="row" style="justify-content:space-between"><h3 style="font-size:15px;margin:0">POSITIVE 24H PRICE-CHANGE DIAGNOSTIC</h3><span class="status" id="oiuPriceChangeUniverseCount">0 coins</span></div><div class="note">Active USDT perpetual contracts with 24h price change strictly above the editable threshold and at least $2M 24h quote volume. This list shows price-change candidates separately from OI qualification.</div><div style="max-height:260px;overflow:auto"><table class="oiu-universe-table"><thead><tr><th>Coin</th><th>24h price change</th><th>24h quote volume</th></tr></thead><tbody id="oiuPriceChangeUniverseRows"><tr><td colspan="3" class="empty">Start the monitor to build the diagnostic.</td></tr></tbody></table></div></section><div class="row" style="justify-content:space-between;margin-top:18px"><h3 style="font-size:15px;margin:0">QUALIFYING 24H OI UNIVERSE</h3><span class="status" id="oiuUniverseCount">0 coins</span></div>
- <div style="overflow-x:auto"><table class="oiu-universe-table"><thead><tr><th>Coin</th><th>24h USD OI change</th><th>Live USD OI</th><th>Updated</th></tr></thead><tbody id="oiuUniverseRows"><tr><td colspan="4" class="empty">Start the monitor to build the universe.</td></tr></tbody></table></div>
+ <div style="overflow-x:auto"><table class="oiu-universe-table"><thead><tr><th>Coin</th><th>24h OI / price change</th><th>Live USD OI</th><th>Updated</th></tr></thead><tbody id="oiuUniverseRows"><tr><td colspan="4" class="empty">Start the monitor to build the universe.</td></tr></tbody></table></div>
 </section>
 </section>
 <script>
@@ -2176,7 +2176,7 @@ updateUniverseControls();
  }
  function renderUniverse(){
   $('oiuUniverseCount').textContent=universe.length+' coins';
-  $('oiuUniverseRows').innerHTML=universe.length?universe.map(x=>'<tr><td><strong>'+x.symbol+'</strong></td><td style="color:var(--green);font-weight:800">'+(x.admission?pct(x.priceChange):pct(x.change))+'</td><td>'+(x.admission?'—':fmt(x.liveValue))+'</td><td>'+stamp(x.updated)+'</td></tr>').join(''):'<tr><td colspan="4" class="empty">No coins currently above the 24h OI threshold.</td></tr>';
+  $('oiuUniverseRows').innerHTML=universe.length?universe.map(x=>'<tr><td><strong>'+x.symbol+'</strong></td><td style="color:var(--green);font-weight:800">'+(x.admission?pct(x.priceChange):pct(x.change))+'</td><td>'+(x.admission?'—':fmt(x.liveValue))+'</td><td>'+stamp(x.updated)+'</td></tr>').join('') :'<tr><td colspan="4" class="empty">No coins currently admitted to the universe.</td></tr>';
   renderBoxes();
  }
  function updateFeatureUniverses(){
@@ -2187,11 +2187,11 @@ updateUniverseControls();
  }
  function renderMonitorDiagnostic(){
   const count=$('oiuMonitorCount'),body=$('oiuMonitorRows');if(!count||!body)return;
-  const oiMap=new Map(universe.map(x=>[x.symbol,x]));
+  const oiMap=new Map(universe.filter(x=>!x.admission).map(x=>[x.symbol,x]));
   const rows=macdAlertCoins.slice().sort((a,b)=>a.symbol.localeCompare(b.symbol));
   count.textContent=rows.length+' coins · RSI panels';
   const safePct=value=>{const n=Number(value);return Number.isFinite(n)?(n>=0?'+':'')+n.toFixed(2)+'%':'—';};
-  body.innerHTML=rows.length?rows.map(x=>{const oi=oiMap.get(x.symbol),admission=oi?'24H OI + rolling volume':'Rolling volume only · OI gate off';return '<tr><td><strong>'+x.symbol+'</strong></td><td>'+(oi?safePct(oi.change):'—')+'</td><td>'+admission+'</td></tr>';}).join(''):'<tr><td colspan="3" class="empty">No coins are currently admitted to the RSI monitoring universe.</td></tr>';
+  body.innerHTML=rows.length?rows.map(x=>{const oi=oiMap.get(x.symbol),admission=x.admission|| (oi?'24H OI + rolling volume':'Rolling volume only · OI gate off'),oiChange=oi?safePct(oi.change):'—';return '<tr><td><strong>'+x.symbol+'</strong></td><td>'+oiChange+'</td><td>'+admission+'</td></tr>';}).join(''):'<tr><td colspan="3" class="empty">No coins are currently admitted to the RSI monitoring universe.</td></tr>';
  }
  async function refreshUniverse(force=false){
   if(!force&&Date.now()-universeAt<Math.min(5*60*1000,Math.max(30000,Number($('oiuRefresh').value)||30000)))return;
