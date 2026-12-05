@@ -2024,7 +2024,7 @@ updateUniverseControls();
  let running=false,busy=false,timer=null,universe=[],volumeUniverse=[],blueRsiCoins=[],redMacdCoins=[],macdAlertCoins=[],universeAt=0,volumeDiagSymbols=[],volumeDiagQuoteVol=new Map(),priceChangeUniverse=[];let volumeSymbolsKey='',volumeGeneration=0,volumeSockets=new Map(),volumeRetry=new Map(),volumeSocketOpen=0,volumeMessageCount=0,volumeLastMessageAt=0,volumeReconnectCount=0,volumeSeedPromise=Promise.resolve();const volumeCandles=new Map();
  const macdReadings=new Map(),macdCandles=new Map(),blueRsiLiveCandles=new Map(),macdSeeded=new Set(),macdSeedInFlight=new Set(),macdAlertRetention=new Map();
  const macdSockets=new Map(),macdRetry=new Map();
- let macdSymbolsKey='',macdGeneration=0,macdUpdatedAt=0,macdErrors=0,macdSocketOpen=0,macdLastMessageAt=0,macdLastClosedCandleAt=0,macdMessageCount=0,macdReconnectCount=0,macdPlannedConnections=0,macdSubscribedCoins=0,macdSubscribedTfCount=0;
+ let macdSymbolsKey='',macdGeneration=0,macdUpdatedAt=0,macdErrors=0,macdSocketOpen=0,macdLastMessageAt=0,macdLastClosedCandleAt=0,macdMessageCount=0,macdReconnectCount=0,macdPlannedConnections=0,macdSubscribedCoins=0,macdSubscribedTfCount=0;let macdSeedQueueRunning=false;
  const fmt=n=>Number(n).toLocaleString('en-US',{maximumFractionDigits:2});
  const pct=n=>(n>=0?'+':'')+n.toFixed(2)+'%';
  const stamp=t=>new Date(t).toLocaleTimeString();
@@ -2320,24 +2320,30 @@ updateUniverseControls();
   macdUpdatedAt=Date.now();
  }
  async function seedMacdPair(symbol,tf,generation){
-  const key=symbol+'|'+tf,flightKey=generation+'|'+key;if(macdSeeded.has(key)||macdSeedInFlight.has(flightKey))return;
+  const key=symbol+'|'+tf,flightKey=generation+'|'+key;if(macdSeeded.has(key)||macdSeedInFlight.has(flightKey))return macdSeeded.has(key);
   macdSeedInFlight.add(flightKey);renderWsDiagnostic();
+  let seeded=false;
   try{
-   const response=await fetch(BASE+'/fapi/v1/klines?symbol='+encodeURIComponent(symbol)+'&interval='+tf+'&limit=150',{cache:'no-store'});
-   if(!response.ok)throw new Error('Binance HTTP '+response.status);
-   const rows=await response.json();
-   if(generation!==macdGeneration)return;
-   const minCandles=tf==='15m'?100:35;
-   if(!Array.isArray(rows)||rows.length<minCandles)throw new Error('Insufficient seed candles');
-   const closed=rows.filter(x=>Number(x[6])<Date.now()).slice(-150);
-   if(closed.length<minCandles)throw new Error(tf==='15m'?'Insufficient completed candles for 15m EMA history':'Insufficient completed candles');
-   // Merge REST history with any completed WebSocket candles received while seeding.
-   const merged=new Map(closed.map(row=>[Number(row[0]),row]));
-   for(const row of (macdCandles.get(key)||[]))merged.set(Number(row[0]),row);
-   const combined=[...merged.values()].sort((a,b)=>Number(a[0])-Number(b[0])).slice(-150);
-   macdCandles.set(key,combined);calculateMacd(key);macdSeeded.add(key);
-  }catch(e){if(generation===macdGeneration)macdErrors++;}
-  finally{macdSeedInFlight.delete(flightKey);renderBoxes();}
+   for(let attempt=0;attempt<3&&!seeded&&generation===macdGeneration&&running;attempt++){
+    try{
+     if(attempt)await new Promise(resolve=>setTimeout(resolve,1200*attempt));
+     const response=await fetch(BASE+'/fapi/v1/klines?symbol='+encodeURIComponent(symbol)+'&interval='+tf+'&limit=150',{cache:'no-store'});
+     if(!response.ok)throw new Error('Binance HTTP '+response.status);
+     const rows=await response.json();
+     if(generation!==macdGeneration)return false;
+     const minCandles=tf==='15m'?100:35;
+     if(!Array.isArray(rows)||rows.length<minCandles)throw new Error('Insufficient seed candles');
+     const closed=rows.filter(x=>Number(x[6])<Date.now()).slice(-150);
+     if(closed.length<minCandles)throw new Error(tf==='15m'?'Insufficient completed candles for 15m EMA history':'Insufficient completed candles');
+     const merged=new Map(closed.map(row=>[Number(row[0]),row]));
+     for(const row of (macdCandles.get(key)||[]))merged.set(Number(row[0]),row);
+     const combined=[...merged.values()].sort((a,b)=>Number(a[0])-Number(b[0])).slice(-150);
+     macdCandles.set(key,combined);calculateMacd(key);macdSeeded.add(key);seeded=true;
+    }catch(e){if(/429|418/.test(String(e?.message||'')))await new Promise(resolve=>setTimeout(resolve,5000));}
+   }
+   if(!seeded&&generation===macdGeneration)macdErrors++;
+   return seeded;
+  }finally{macdSeedInFlight.delete(flightKey);renderBoxes();renderWsDiagnostic();}
  }
  function closeMacdSockets(){
   for(const ws of macdSockets.values()){ws.onclose=null;ws.onerror=null;try{ws.close();}catch(e){}}
@@ -2389,16 +2395,19 @@ updateUniverseControls();
    const nextGeneration=macdGeneration,chunkSize=25,total=Math.ceil(symbols.length/chunkSize);
    macdSubscribedCoins=symbols.length;macdSubscribedTfCount=tfs.length;macdPlannedConnections=total;
    renderWsDiagnostic();
-   // Preserve the existing live MACD WebSocket architecture.
    for(let i=0;i<total;i++)connectMacdChunk(i,symbols.slice(i*chunkSize,(i+1)*chunkSize),nextGeneration);
    renderBoxes();
-   const needed=symbols.flatMap(symbol=>tfs.map(tf=>({symbol,tf}))).filter(x=>!macdSeeded.has(x.symbol+'|'+x.tf));
-   let seedIndex=0;
-   void Promise.all(Array.from({length:6},async()=>{while(seedIndex<needed.length&&running&&nextGeneration===macdGeneration){const item=needed[seedIndex++];await seedMacdPair(item.symbol,item.tf,nextGeneration);}}));
   }else if(!macdSockets.size&&symbols.length&&running){
    const nextGeneration=macdGeneration,chunkSize=25,total=Math.ceil(symbols.length/chunkSize);
    macdSubscribedCoins=symbols.length;macdSubscribedTfCount=tfs.length;macdPlannedConnections=total;renderWsDiagnostic();
    for(let i=0;i<total;i++)connectMacdChunk(i,symbols.slice(i*chunkSize,(i+1)*chunkSize),nextGeneration);
+  }
+  if(!macdSeedQueueRunning&&running&&symbols.length){
+   macdSeedQueueRunning=true;
+   const generation=macdGeneration,needed=symbols.flatMap(symbol=>tfs.map(tf=>({symbol,tf}))).filter(x=>!macdSeeded.has(x.symbol+'|'+x.tf));
+   let seedIndex=0;
+   try{await Promise.all(Array.from({length:4},async()=>{while(seedIndex<needed.length&&running&&generation===macdGeneration){const item=needed[seedIndex++];await seedMacdPair(item.symbol,item.tf,generation);}}));}
+   finally{macdSeedQueueRunning=false;}
   }
  }
  async function scan(forceUniverse=false){
