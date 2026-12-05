@@ -1988,7 +1988,7 @@ updateUniverseControls();
   <div class="note">The colour and RSI range are applied across all enabled timeframe boxes. RSI is measured using each box's own timeframe.</div>
  </div>
  <section class="panel" style="margin:14px 0;border-color:#7d3944">
-  <div class="row" style="justify-content:space-between"><h2 style="font-size:15px;margin:0">RED MACD MONITOR</h2><span class="status" id="oiuRedMacdStatus">Waiting for 24H OI universe</span></div>
+  <div class="row" style="justify-content:space-between;flex-wrap:wrap"><h2 style="font-size:15px;margin:0">RED MACD MONITOR</h2><span class="status" id="oiuRedMacdStatus">Waiting for 24H OI universe</span><label class="status" for="oiuSeedWorkers">Candle history workers (1–20)</label><input id="oiuSeedWorkers" type="number" min="1" max="20" step="1" value="20" style="width:70px;background:#0b1020;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px"></div>
   <p class="note">Monitors completed-candle MACD / Supertrend conditions. The OI gate below controls whether this monitor is limited to the qualifying 24H OI Universe.</p>
   <label class="status"><input id="oiuRedMacdRequireOi" type="checkbox" checked> Require 24H OI qualification for Red MACD Monitor</label>
   <div class="oiu-red-macd">
@@ -2406,7 +2406,7 @@ updateUniverseControls();
    macdSeedQueueRunning=true;
    const generation=macdGeneration,needed=symbols.flatMap(symbol=>tfs.map(tf=>({symbol,tf}))).filter(x=>!macdSeeded.has(x.symbol+'|'+x.tf));
    let seedIndex=0;
-   try{await Promise.all(Array.from({length:20},async()=>{while(seedIndex<needed.length&&running&&generation===macdGeneration){const item=needed[seedIndex++];await seedMacdPair(item.symbol,item.tf,generation);}}));}
+   try{await Promise.all(Array.from({length:Math.min(20,Math.max(1,Math.floor(Number($('oiuSeedWorkers').value)||20)))},async()=>{while(seedIndex<needed.length&&running&&generation===macdGeneration){const item=needed[seedIndex++];await seedMacdPair(item.symbol,item.tf,generation);}}));}
    finally{macdSeedQueueRunning=false;}
   }
  }
@@ -2452,10 +2452,11 @@ updateUniverseControls();
   $('oiuRedMacd15mRsi').addEventListener('input',()=>renderBoxes());
   for(const id of ['oiuBlueRsi1m','oiuBlueRsi3m','oiuBlueRsi5m'])$(id).addEventListener('input',()=>{renderBlueRsiMonitor();saveOiuSettings();});
    $('oiuBlueRsiCandleMode').addEventListener('change',()=>{renderBlueRsiMonitor();saveOiuSettings();});
+  $('oiuSeedWorkers').addEventListener('change',()=>{$('oiuSeedWorkers').value=String(Math.min(20,Math.max(1,Math.floor(Number($('oiuSeedWorkers').value)||20))));saveOiuSettings();});
  const OIU_SETTINGS_KEY='shortHunterOiUniverseSettings_v1';
  const OIU_RSI_FILTER_TFS=['1m','3m','5m','15m','30m','1h','4h','6h'];
  function saveOiuSettings(){
-  const settings={redMacdRequireOi:$('oiuRedMacdRequireOi').checked,macdRequireOi:$('oiuMacdRequireOi').checked,threshold:$('oiuThreshold').value,priceChangeUniverseEnabled:$('oiuPriceChangeUniverseEnabled').checked,priceChangeUniverseThreshold:$('oiuPriceChangeUniverseThreshold').value,volumeGate5mMin:$('oiuVolumeGate5mMin').value,volumeGateMin:$('oiuVolumeGateMin').value,maxDisplayMinutes:$('oiuMacdMaxDisplayMinutes').value,priceLimit:$('oiuPriceChangeLimit').value,priceChangePreset:$('oiuPriceChangePreset').value,priceChangeEnabled:$('oiuPriceChangeEnabled').checked,refresh:$('oiuRefresh').value,timeframes:enabledTFs(),rsiFilterMode:$('oiuRsiFilterMode').value,rsiColourMin:$('oiuRsiColourMin').value,rsiColourMax:$('oiuRsiColourMax').value,rsiFilters:Object.fromEntries(OIU_RSI_FILTER_TFS.map(tf=>[tf,{min:$('oiuRsiMin_'+tf).value,max:$('oiuRsiMax_'+tf).value}])),rsiColourFilter:$('oiuRsiColourFilter').value,redMacd5mRsi:$('oiuRedMacd5mRsi').value,redMacd15mRsi:$('oiuRedMacd15mRsi').value,blueRsi1m:$('oiuBlueRsi1m').value,blueRsi3m:$('oiuBlueRsi3m').value,blueRsi5m:$('oiuBlueRsi5m').value,blueRsiCandleMode:$('oiuBlueRsiCandleMode').value,bearishRsiThreshold:$('oiuBearishRsiThreshold').value,bullishRsiThreshold:$('oiuBullishRsiThreshold').value,stConfirmations:Object.fromEntries(OIU_RSI_FILTER_TFS.map(tf=>[tf,$('oiuStConfirm_'+tf).checked])),bull15mMacdEnabled:$('oiuBull15mMacdEnabled').checked,bull15mEmaEnabled:$('oiuBull15mEmaEnabled').checked};
+  const settings={redMacdRequireOi:$('oiuRedMacdRequireOi').checked,macdRequireOi:$('oiuMacdRequireOi').checked,threshold:$('oiuThreshold').value,priceChangeUniverseEnabled:$('oiuPriceChangeUniverseEnabled').checked,priceChangeUniverseThreshold:$('oiuPriceChangeUniverseThreshold').value,volumeGate5mMin:$('oiuVolumeGate5mMin').value,volumeGateMin:$('oiuVolumeGateMin').value,maxDisplayMinutes:$('oiuMacdMaxDisplayMinutes').value,priceLimit:$('oiuPriceChangeLimit').value,priceChangePreset:$('oiuPriceChangePreset').value,priceChangeEnabled:$('oiuPriceChangeEnabled').checked,refresh:$('oiuRefresh').value,timeframes:enabledTFs(),rsiFilterMode:$('oiuRsiFilterMode').value,rsiColourMin:$('oiuRsiColourMin').value,rsiColourMax:$('oiuRsiColourMax').value,rsiFilters:Object.fromEntries(OIU_RSI_FILTER_TFS.map(tf=>[tf,{min:$('oiuRsiMin_'+tf).value,max:$('oiuRsiMax_'+tf).value}])),rsiColourFilter:$('oiuRsiColourFilter').value,redMacd5mRsi:$('oiuRedMacd5mRsi').value,redMacd15mRsi:$('oiuRedMacd15mRsi').value,blueRsi1m:$('oiuBlueRsi1m').value,blueRsi3m:$('oiuBlueRsi3m').value,blueRsi5m:$('oiuBlueRsi5m').value,blueRsiCandleMode:$('oiuBlueRsiCandleMode').value,seedWorkers:$('oiuSeedWorkers').value,bearishRsiThreshold:$('oiuBearishRsiThreshold').value,bullishRsiThreshold:$('oiuBullishRsiThreshold').value,stConfirmations:Object.fromEntries(OIU_RSI_FILTER_TFS.map(tf=>[tf,$('oiuStConfirm_'+tf).checked])),bull15mMacdEnabled:$('oiuBull15mMacdEnabled').checked,bull15mEmaEnabled:$('oiuBull15mEmaEnabled').checked};
   try{localStorage.setItem(OIU_SETTINGS_KEY,JSON.stringify(settings));$('oiuStatus').textContent='24H OI Universe settings saved on this device · '+stamp(Date.now());}
   catch(error){$('oiuStatus').textContent='Could not save settings · '+String(error&&error.message||error);}
  }
@@ -2488,6 +2489,7 @@ updateUniverseControls();
    if(settings.blueRsi3m!==undefined)$('oiuBlueRsi3m').value=String(settings.blueRsi3m);
    if(settings.blueRsi5m!==undefined)$('oiuBlueRsi5m').value=String(settings.blueRsi5m);
     if(['closed','live'].includes(settings.blueRsiCandleMode))$('oiuBlueRsiCandleMode').value=settings.blueRsiCandleMode;
+    if(settings.seedWorkers!==undefined)$('oiuSeedWorkers').value=String(Math.min(20,Math.max(1,Number(settings.seedWorkers)||20)));
    if(['timeframe','colour'].includes(settings.rsiFilterMode))$('oiuRsiFilterMode').value=settings.rsiFilterMode;
    if(settings.rsiColourMin!==undefined)$('oiuRsiColourMin').value=String(settings.rsiColourMin);
    if(settings.rsiColourMax!==undefined)$('oiuRsiColourMax').value=String(settings.rsiColourMax);
