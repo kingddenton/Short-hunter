@@ -2008,6 +2008,7 @@ updateUniverseControls();
  <div class="row" style="justify-content:space-between;margin-top:18px"><h3 style="font-size:15px;margin:0">RSI MONITORING UNIVERSE</h3><span class="status" id="oiuMonitorCount">0 coins</span></div>
  <div class="note" style="margin:5px 0 8px">These are the exact coins admitted to the eight timeframe RSI panels. They remain monitored even when they do not currently pass a panel’s RSI filters.</div>
  <div style="max-height:420px;overflow:auto"><table class="oiu-universe-table"><thead><tr><th>Coin</th><th>24h USD OI change</th><th>Admission</th></tr></thead><tbody id="oiuMonitorRows"><tr><td colspan="3" class="empty">Start the monitor to build the monitored list.</td></tr></tbody></table></div>
+ <section class="panel" id="oiuRejectionDiagnostic" style="margin-top:14px;padding:12px;border-color:#8b5260"><div class="row" style="justify-content:space-between"><h3 style="font-size:15px;margin:0">COIN REJECTION DIAGNOSTIC</h3><span class="status" id="oiuRejectionCount">Waiting for scan</span></div><div class="note">Shows every coin admitted to the RSI monitoring universe against each timeframe. Rejection reasons reflect the active RSI range, same-timeframe price-change gate, optional same-timeframe ST confirmation, optional bullish 15m MACD confirmation, and MACD colour selector. This diagnostic does not change qualification or alert logic. RED MACD MONITOR is separate.</div><div style="max-height:520px;overflow:auto"><table class="oiu-universe-table" style="min-width:1050px"><thead><tr><th>Coin</th><th>TF</th><th>RSI</th><th>MACD</th><th>TF price change</th><th>Status</th><th>Exact rejection reason</th></tr></thead><tbody id="oiuRejectionRows"><tr><td colspan="7" class="empty">Start the monitor to build rejection diagnostics.</td></tr></tbody></table></div></section>
  <section class="panel" style="margin-top:14px;padding:12px;border-color:#386b61"><div class="row" style="justify-content:space-between"><h3 style="font-size:15px;margin:0">POSITIVE 24H PRICE-CHANGE DIAGNOSTIC</h3><span class="status" id="oiuPriceChangeUniverseCount">0 coins</span></div><div class="note">Active USDT perpetual contracts with 24h price change strictly above the editable threshold and at least $2M 24h quote volume. This list shows price-change candidates separately from OI qualification.</div><div style="max-height:260px;overflow:auto"><table class="oiu-universe-table"><thead><tr><th>Coin</th><th>24h price change</th><th>24h quote volume</th></tr></thead><tbody id="oiuPriceChangeUniverseRows"><tr><td colspan="3" class="empty">Start the monitor to build the diagnostic.</td></tr></tbody></table></div></section><div class="row" style="justify-content:space-between;margin-top:18px"><h3 style="font-size:15px;margin:0">QUALIFYING 24H OI UNIVERSE</h3><span class="status" id="oiuUniverseCount">0 coins</span></div>
  <div style="overflow-x:auto"><table class="oiu-universe-table"><thead><tr><th>Coin</th><th>24h OI / price change</th><th>Live USD OI</th><th>Updated</th></tr></thead><tbody id="oiuUniverseRows"><tr><td colspan="4" class="empty">Start the monitor to build the universe.</td></tr></tbody></table></div>
 </section>
@@ -2129,45 +2130,66 @@ updateUniverseControls();
   if(status)status.textContent=redMacdCoins.length+' monitored coins · '+($('oiuRedMacdRequireOi').checked?'24H OI gate ON':'24H OI gate OFF')+' · completed candles · (MACD red OR same-timeframe ST red) + RSI(14)';
  }
  function renderBoxes(){
-  const selected=new Set(enabledTFs());
+  const selected=new Set(enabledTFs()),rejectionRows=[];
   for(const tf of TFS){
    const card=document.querySelector('.oiu-card[data-tf="'+tf+'"]');if(!card)continue;
    const coins=selected.has(tf)?macdAlertCoins:[];
    const rows=coins.map(coin=>({coin,rsi:oiuRsiValue(coin.symbol,tf),priceChange:timeframePriceChange(coin.symbol,tf),macd:macdReadings.get(coin.symbol+'|'+tf)}));
-   const ready=rows.filter(x=>Number.isFinite(x.rsi));
-   const pending=rows.length-ready.length;
    const filterMode=$('oiuRsiFilterMode')?.value||'timeframe';
    const minValue=filterMode==='colour'?Number($('oiuRsiColourMin')?.value??0):Number($('oiuRsiMin_'+tf)?.value??0);
    const maxValue=filterMode==='colour'?Number($('oiuRsiColourMax')?.value??100):Number($('oiuRsiMax_'+tf)?.value??100);
    const boundsValid=Number.isFinite(minValue)&&Number.isFinite(maxValue)&&minValue>=0&&maxValue<=100&&minValue<=maxValue;
    const colourFilter=$('oiuRsiColourFilter')?.value||'both';
-   const filtered=boundsValid?ready.filter(x=>{
-    if(x.rsi<minValue||x.rsi>maxValue)return false;
-    if(!passesPriceChangeGate(x.priceChange))return false;
-    const sameTfDirection=x.macd?.direction||'NEUTRAL';
-    if($('oiuStConfirm_'+tf).checked){
-     const stDirection=oiuSupertrendDirection(x.coin.symbol,tf);
-     if(sameTfDirection==='BULLISH'&&stDirection!==1)return false;
-     if(sameTfDirection==='BEARISH'&&stDirection!==-1)return false;
-    }
-    if(sameTfDirection==='BULLISH'){
-     if($('oiuBull15mMacdEnabled').checked){
-      const htfMacd=macdReadings.get(x.coin.symbol+'|15m');
-      if(!htfMacd||htfMacd.direction!=='BULLISH')return false;
+   const evaluated=rows.map(x=>{
+    const reasons=[],direction=x.macd?.direction||'NEUTRAL';
+    if(!selected.has(tf))reasons.push('Timeframe disabled');
+    if(!Number.isFinite(x.rsi))reasons.push('RSI candle history pending');
+    else if(!boundsValid)reasons.push('Invalid RSI range settings');
+    else if(x.rsi<minValue)reasons.push('RSI below minimum ('+x.rsi.toFixed(2)+' < '+minValue+')');
+    else if(x.rsi>maxValue)reasons.push('RSI above maximum ('+x.rsi.toFixed(2)+' > '+maxValue+')');
+    if(Number.isFinite(x.rsi)&&!passesPriceChangeGate(x.priceChange)){
+     if(!Number.isFinite(x.priceChange))reasons.push('Same-timeframe price change unavailable');
+     else{
+      const preset=$('oiuPriceChangePreset')?.value||'0.2',threshold=preset==='custom'?Number($('oiuPriceChangeLimit')?.value):Number(preset);
+      reasons.push(threshold>0?'Price change below required +'+threshold+'% ('+x.priceChange.toFixed(2)+'%)':threshold<0?'Price change above required '+threshold+'% ('+x.priceChange.toFixed(2)+'%)':'Price-change gate failed');
      }
     }
-    if(filterMode!=='colour')return true;
-    const direction=x.macd?.direction||'NEUTRAL';
-    return colourFilter==='both'||(colourFilter==='green'&&direction==='BULLISH')||(colourFilter==='red'&&direction==='BEARISH');
-   }):[];
+    if($('oiuStConfirm_'+tf).checked&&(direction==='BULLISH'||direction==='BEARISH')){
+     const stDirection=oiuSupertrendDirection(x.coin.symbol,tf);
+     if(stDirection===null)reasons.push('Same-timeframe Supertrend data pending');
+     else if(direction==='BULLISH'&&stDirection!==1)reasons.push('ST mismatch: bullish MACD requires green ST');
+     else if(direction==='BEARISH'&&stDirection!==-1)reasons.push('ST mismatch: bearish MACD requires red ST');
+    }
+    if(direction==='BULLISH'&&$('oiuBull15mMacdEnabled').checked){
+     const htfMacd=macdReadings.get(x.coin.symbol+'|15m');
+     if(!htfMacd)reasons.push('15m MACD confirmation data pending');
+     else if(htfMacd.direction!=='BULLISH')reasons.push('15m MACD confirmation failed (not bullish)');
+    }
+    if(filterMode==='colour'&&!(colourFilter==='both'||(colourFilter==='green'&&direction==='BULLISH')||(colourFilter==='red'&&direction==='BEARISH')))reasons.push('MACD colour does not match selector');
+    return {...x,reasons,passed:reasons.length===0};
+   });
+   const filtered=evaluated.filter(x=>x.passed);
+   for(const x of evaluated)rejectionRows.push({symbol:x.coin.symbol,tf,rsi:x.rsi,macd:x.macd?.direction||'NEUTRAL',priceChange:x.priceChange,reasons:x.reasons,passed:x.passed,enabled:selected.has(tf)});
    const html=filtered.map(x=>{const direction=x.macd?.direction||'NEUTRAL',color=direction==='BULLISH'?'var(--green)':direction==='BEARISH'?'var(--red)':'var(--muted)',rsiColor=x.rsi<=50?'var(--green)':x.rsi>70?'var(--red)':'#eab308',count=x.macd?.candleCount||0,pc=Number.isFinite(x.priceChange)?(x.priceChange>0?'+':'')+x.priceChange.toFixed(2)+'%':'—',pcClass=!Number.isFinite(x.priceChange)?'change-neutral':x.priceChange>0?'change-positive':x.priceChange<0?'change-negative':'change-neutral';return '<div class="oiu-macd-alert"><strong style="color:'+color+'">'+x.coin.symbol+'</strong><span class="oiu-macd-rsi" style="color:'+rsiColor+'">'+x.rsi.toFixed(2)+'</span><span class="oiu-macd-count">'+count+'/5</span><span class="oiu-alert-price '+pcClass+'">'+pc+'</span></div>';}).join('');
+   const pending=rows.length-evaluated.filter(x=>Number.isFinite(x.rsi)).length;
    card.innerHTML='<h3>'+tf+' · RSI <span class="status">'+filtered.length+'/'+rows.length+'</span></h3>'+
     (selected.has(tf)?'<div class="oiu-macd-side" style="flex:1 1 auto;min-height:0;overflow:auto">'+(!boundsValid?'<div class="empty">Set a valid RSI range from 0 to 100</div>':(html||'<div class="empty">No coins match '+(filterMode==='colour'?'colour / RSI filter':'RSI range')+' '+minValue+'–'+maxValue+'</div>'))+(pending?'<div class="empty">'+pending+' coins awaiting RSI candle history</div>':'')+'</div>':'<div class="empty">Timeframe disabled</div>');
   }
   const diag=$('oiuMacdStatus');
   if(diag)diag.textContent='RSI(14) · Binance candle WebSocket · '+macdSocketOpen+'/'+macdSockets.size+' connections · history seeded '+macdSeeded.size+' · last candle '+(macdUpdatedAt?stamp(macdUpdatedAt):'waiting')+' · '+macdErrors+' candle seed errors';
+  renderCoinRejectionDiagnostic(rejectionRows);
   renderRedMacdMonitor();
   renderWsDiagnostic();
+ }
+ function renderCoinRejectionDiagnostic(rows){
+  const count=$('oiuRejectionCount'),body=$('oiuRejectionRows');if(!count||!body)return;
+  const failed=rows.filter(x=>!x.passed),passed=rows.filter(x=>x.passed);
+  count.textContent=rows.length+' checks · '+passed.length+' passed · '+failed.length+' not alerted';
+  body.innerHTML=rows.length?rows.map(x=>{
+   const rsi=Number.isFinite(x.rsi)?x.rsi.toFixed(2):'Pending',pc=Number.isFinite(x.priceChange)?(x.priceChange>0?'+':'')+x.priceChange.toFixed(2)+'%':'—';
+   const reason=x.passed?'Passed all active filters':x.reasons.join(' · ');
+   return '<tr><td><strong>'+x.symbol+'</strong></td><td>'+x.tf+(x.enabled?'':' (off)')+'</td><td>'+rsi+'</td><td>'+x.macd+'</td><td>'+pc+'</td><td style="color:'+(x.passed?'var(--green)':'var(--red)')+';font-weight:700">'+(x.passed?'ALERT ELIGIBLE':'REJECTED')+'</td><td>'+reason+'</td></tr>';
+  }).join(''):'<tr><td colspan="7" class="empty">No coins in the RSI monitoring universe yet.</td></tr>';
  }
  function renderPriceChangeUniverseDiagnostic(){
   const count=$('oiuPriceChangeUniverseCount'),body=$('oiuPriceChangeUniverseRows');if(!count||!body)return;
