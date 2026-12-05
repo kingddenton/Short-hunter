@@ -1922,7 +1922,7 @@ updateUniverseControls();
  <div class="row" style="justify-content:space-between"><h2 style="font-size:18px;margin:0">24H OI UNIVERSE</h2><span class="status" id="oiuStatus">Ready · waiting to scan</span></div>
  <div class="oiu-controls">
   <label class="status" for="oiuThreshold">24h USD OI increase above (%)</label><input id="oiuThreshold" type="number" min="0" step="0.1" value="5"><label class="status"><input id="oiuPriceChangeUniverseEnabled" type="checkbox"> Add positive 24h price-change coins</label><label class="status" for="oiuPriceChangeUniverseThreshold">24h price change above (%)</label><input id="oiuPriceChangeUniverseThreshold" type="number" min="0" step="0.1" value="5" style="width:75px"><label class="status" for="oiuVolumeGate5mMin">Rolling 5m volume minimum (USDT)</label><input id="oiuVolumeGate5mMin" type="number" min="0" step="50000" value="200000" style="width:105px"><label class="status" for="oiuVolumeGateMin">Rolling 15m volume minimum (USDT)</label><input id="oiuVolumeGateMin" type="number" min="0" step="50000" value="500000" style="width:105px"><span class="status">RSI period: 14</span><label class="status" for="oiuMacdMaxDisplayMinutes">Maximum alert display (minutes)</label><input id="oiuMacdMaxDisplayMinutes" type="number" min="1" max="60" step="1" value="5" style="width:70px"><label class="status" for="oiuMacdDirectionFilter">RSI monitor mode</label><span class="status">All coins shown · no RSI threshold logic yet</span><label class="status" for="oiuBearishRsiThreshold">Bearish RSI minimum (reserved)</label><input id="oiuBearishRsiThreshold" type="number" min="0" max="100" step="1" value="55" style="width:70px"><label class="status" for="oiuBullishRsiThreshold">Bullish RSI maximum (reserved)</label><input id="oiuBullishRsiThreshold" type="number" min="0" max="100" step="1" value="70" style="width:70px"><label class="status"><input id="oiuBull15mMacdEnabled" type="checkbox"> Require 15m MACD positive for bullish coins</label>
-  <label class="status"><input id="oiuBull15mEmaEnabled" type="checkbox"> Require 15m bullish EMA alignment (7 &gt; 25 &gt; 99)</label>
+  <label class="status"><input id="oiuBull15mEmaEnabled" type="checkbox"> Reject 15m bearish EMA alignment (99 &gt; 25 &gt; 9)</label>
   <label class="status"><input id="oiuPriceChangeEnabled" type="checkbox" checked> Enable same-timeframe price-change gate</label><label class="status" for="oiuPriceChangePreset">Same-timeframe price change (%)</label><select id="oiuPriceChangePreset"><option value="0.1">+0.1%</option><option value="-0.1">-0.1%</option><option value="0.2" selected>+0.2%</option><option value="-0.2">-0.2%</option><option value="custom">Enter a number</option></select><input id="oiuPriceChangeLimit" type="number" min="-20" max="20" step="0.1" value="0.2" placeholder="Custom %" style="width:100px;display:none" aria-label="Custom price-change threshold (%)">
   <label class="status" for="oiuRefresh">Refresh</label><select id="oiuRefresh"><option value="30000" selected>30 seconds</option><option value="60000">60 seconds</option><option value="120000">2 minutes</option><option value="300000">5 minutes</option></select>
   <button class="primary" type="button" id="oiuStart">Start</button><button class="stop" type="button" id="oiuStop" disabled>Stop</button><button type="button" id="oiuScanNow">Scan now</button><button type="button" id="oiuClear">Clear boxes</button><button type="button" id="oiuSaveSettings">Save settings</button>
@@ -2100,8 +2100,8 @@ updateUniverseControls();
   if(rows.length<100)return null;
   const closes=rows.map(x=>Number(x[4]));
   const ema=period=>{const k=2/(period+1);let value=closes.slice(0,period).reduce((a,b)=>a+b,0)/period;for(let i=period;i<closes.length;i++)value=closes[i]*k+value*(1-k);return value;};
-  const e7=ema(7),e25=ema(25),e99=ema(99);
-  return {e7,e25,e99,bullish:e7>e25&&e25>e99};
+  const e9=ema(9),e25=ema(25),e99=ema(99);
+  return {e9,e25,e99,reject:e99>e25&&e25>e9};
  }
  function oiuSupertrendDirection(symbol,tf){
   const rows=(macdCandles.get(symbol+'|'+tf)||[]).filter(x=>Number(x[6])<Date.now()).sort((a,b)=>Number(a[0])-Number(b[0]));
@@ -2170,8 +2170,8 @@ updateUniverseControls();
     }
     if($('oiuBull15mEmaEnabled').checked){
      const ema=oiuEmaAlignment15m(x.coin.symbol);
-     if(!ema)reasons.push('15m EMA confirmation data pending (need 99+ completed candles)');
-     else if(!ema.bullish)reasons.push('15m EMA alignment failed: require EMA 7 > EMA 25 > EMA 99');
+     if(!ema)reasons.push('15m EMA data pending (need 100 completed candles)');
+     else if(ema.reject)reasons.push('15m EMA rejection: EMA 99 > EMA 25 > EMA 9');
     }
     if(direction==='BULLISH'&&$('oiuBull15mMacdEnabled').checked){
      const htfMacd=macdReadings.get(x.coin.symbol+'|15m');
