@@ -2535,10 +2535,11 @@ updateUniverseControls();
  }
  async function syncFeeds(){
   const symbols=universe.map(x=>x.symbol),key=symbols.join(',');
-  if(key===universeKey&&sockets.size)return;
-  universeKey=key;generation++;closeSockets();retry.clear();const gen=generation,chunkSize=30,total=Math.ceil(symbols.length/chunkSize);
-  for(let i=0;i<total;i++)connectChunk(i,symbols.slice(i*chunkSize,(i+1)*chunkSize),gen);
-  const tasks=symbols.flatMap(symbol=>TFS.map(tf=>[symbol,tf])).filter(([symbol,tf])=>!seeded.has(symbol+'|'+tf));let pos=0;
+  if(key!==universeKey||!sockets.size){
+   universeKey=key;generation++;closeSockets();retry.clear();const gen=generation,chunkSize=30,total=Math.ceil(symbols.length/chunkSize);
+   for(let i=0;i<total;i++)connectChunk(i,symbols.slice(i*chunkSize,(i+1)*chunkSize),gen);
+  }
+  const gen=generation,tasks=symbols.flatMap(symbol=>TFS.map(tf=>[symbol,tf])).filter(([symbol,tf])=>!seeded.has(symbol+'|'+tf)&&!seedFlights.has(symbol+'|'+tf));let pos=0;
   await Promise.all(Array.from({length:8},async()=>{while(pos<tasks.length&&active&&gen===generation){const [symbol,tf]=tasks[pos++];await seedOne(symbol,tf,gen);}}));
  }
  async function cycle(){
