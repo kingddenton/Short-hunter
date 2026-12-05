@@ -2323,7 +2323,8 @@ updateUniverseControls();
  function stopMacdSockets(){macdGeneration++;closeMacdSockets();macdRetry.clear();}
  function connectMacdChunk(index,symbols,generation){
   if(!running||generation!==macdGeneration||!symbols.length)return;
-  const streams=symbols.flatMap(symbol=>[...new Set(['1m','3m',...enabledTFs(),...RED_MACD_TFS])].map(tf=>symbol.toLowerCase()+'@kline_'+tf));
+  const allTfs=[...new Set(['1m','3m',...enabledTFs(),...RED_MACD_TFS])],blueOnly=new Set(blueRsiCoins.map(x=>x.symbol)),regular=new Set([...macdAlertCoins,...redMacdCoins].map(x=>x.symbol));
+  const streams=symbols.flatMap(symbol=>(blueOnly.has(symbol)&&!regular.has(symbol)?['1m','3m','5m']:allTfs).map(tf=>symbol.toLowerCase()+'@kline_'+tf));
   if(!streams.length)return;
   const ws=new WebSocket(WS_BASE+streams.join('/'));let wasOpen=false;
   macdSockets.set(index,ws);
@@ -2359,8 +2360,9 @@ updateUniverseControls();
   };
  }
  async function syncMacdFeeds(){
-  const symbols=[...new Set([...macdAlertCoins,...redMacdCoins,...blueRsiCoins].map(x=>x.symbol))].sort(),tfs=[...new Set(['1m','3m',...enabledTFs(),...RED_MACD_TFS])];
-  const key=symbols.join(',')+'|'+tfs.join(',');
+  const regularSymbols=new Set([...macdAlertCoins,...redMacdCoins].map(x=>x.symbol)),blueSymbols=new Set(blueRsiCoins.map(x=>x.symbol));
+  const symbols=[...new Set([...regularSymbols,...blueSymbols])].sort(),tfs=[...new Set(['1m','3m',...enabledTFs(),...RED_MACD_TFS])];
+  const key=symbols.join(',')+'|'+tfs.join(',')+'|blue:1m,3m,5m';
   if(key!==macdSymbolsKey){
    macdSymbolsKey=key;stopMacdSockets();
    const nextGeneration=macdGeneration,chunkSize=25,total=Math.ceil(symbols.length/chunkSize);
@@ -2369,7 +2371,7 @@ updateUniverseControls();
    // Preserve the existing live MACD WebSocket architecture.
    for(let i=0;i<total;i++)connectMacdChunk(i,symbols.slice(i*chunkSize,(i+1)*chunkSize),nextGeneration);
    renderBoxes();
-   const needed=symbols.flatMap(symbol=>tfs.map(tf=>({symbol,tf}))).filter(x=>!macdSeeded.has(x.symbol+'|'+x.tf));
+   const needed=symbols.flatMap(symbol=>(blueSymbols.has(symbol)&&!regularSymbols.has(symbol)?['1m','3m','5m']:tfs).map(tf=>({symbol,tf}))).filter(x=>!macdSeeded.has(x.symbol+'|'+x.tf));
    let seedIndex=0;
    void Promise.all(Array.from({length:6},async()=>{while(seedIndex<needed.length&&running&&nextGeneration===macdGeneration){const item=needed[seedIndex++];await seedMacdPair(item.symbol,item.tf,nextGeneration);}}));
   }else if(!macdSockets.size&&symbols.length&&running){
