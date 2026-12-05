@@ -2324,23 +2324,27 @@ updateUniverseControls();
   macdSeedInFlight.add(flightKey);renderWsDiagnostic();
   let seeded=false;
   try{
-   const minCandles=tf==='15m'?100:35;
+   const duration=intervalMs(tf),minCandles=tf==='15m'?100:35;
    for(let attempt=0;attempt<3&&!seeded&&generation===macdGeneration&&running;attempt++){
     try{
      if(attempt)await new Promise(resolve=>setTimeout(resolve,1200*attempt));
-     // Reuse the shared scanner/WebSocket candle cache before making another REST request.
+     // Shared WebSocket cache is the primary source; REST is used only for initial history or a detected gap.
      let cachedRows=candleCache.get(key)||[];
      let closed=cachedRows.filter(row=>Number(row[6])<Date.now()).slice(-120);
-     if(closed.length<minCandles){
-      const response=await fetch(BASE+'/fapi/v1/klines?symbol='+encodeURIComponent(symbol)+'&interval='+tf+'&limit=150',{cache:'no-store'});
+     const expectedClose=Math.floor((Date.now()-1)/duration)*duration-1;
+     const latestClose=closed.length?Number(closed[closed.length-1][6]):0;
+     const needsBackfill=closed.length<minCandles||latestClose<expectedClose;
+     if(needsBackfill){
+      const url=BASE+'/fapi/v1/klines?symbol='+encodeURIComponent(symbol)+'&interval='+tf+'&limit=150'+(latestClose>0?'&startTime='+(latestClose+1):'');
+      const response=await fetch(url,{cache:'no-store'});
       if(!response.ok)throw new Error('Binance HTTP '+response.status);
       const fetched=await response.json();
       if(generation!==macdGeneration)return false;
-      if(!Array.isArray(fetched)||fetched.length<minCandles)throw new Error('Insufficient seed candles');
+      if(!Array.isArray(fetched)||!fetched.length)throw new Error('No candle history returned');
       const mergedCache=new Map(cachedRows.map(row=>[Number(row[0]),row]));
       for(const row of fetched)mergedCache.set(Number(row[0]),row);
       const sharedRows=[...mergedCache.values()].sort((a,b)=>Number(a[0])-Number(b[0])).slice(-120);
-      candleCache.set(key,sharedRows);
+      candleCache.set(key,sharedRows);cachedRows=sharedRows;
       closed=sharedRows.filter(row=>Number(row[6])<Date.now()).slice(-120);
      }
      if(closed.length<minCandles)throw new Error(tf==='15m'?'Insufficient completed candles for 15m EMA history':'Insufficient completed candles');
@@ -2372,16 +2376,21 @@ updateUniverseControls();
    try{
     const payload=JSON.parse(event.data),k=payload.data&&payload.data.k;
     if(!k)return;
+    const key=k.s+'|'+k.i,row=[Number(k.t),Number(k.o),Number(k.h),Number(k.l),Number(k.c),Number(k.v),Number(k.T),Number(k.q),Number(k.n),Number(k.V),Number(k.Q),Number(k.B||0)];
+    if(!row.every(Number.isFinite))return;
+    // Every WebSocket update refreshes the shared candle cache, including the forming candle.
+    const shared=candleCache.get(key)||[],sharedIndex=shared.findIndex(x=>Number(x[0])===row[0]);
+    if(sharedIndex>=0)shared[sharedIndex]=row;else shared.push(row);
+    shared.sort((a,b)=>Number(a[0])-Number(b[0]));if(shared.length>120)shared.splice(0,shared.length-120);
+    candleCache.set(key,shared);candleWsFresh.set(key,Date.now());
     if(['1m','3m','5m'].includes(k.i)&&blueRsiCoins.some(coin=>coin.symbol===k.s)){
-     const liveKey=k.s+'|'+k.i,liveRow=[Number(k.t),Number(k.o),Number(k.h),Number(k.l),Number(k.c),Number(k.v),Number(k.T),Number(k.q),Number(k.n),Number(k.V),Number(k.Q),Number(k.B||0)];
-     if(liveRow.every(Number.isFinite)){if(k.x===true)blueRsiLiveCandles.delete(liveKey);else blueRsiLiveCandles.set(liveKey,liveRow);if($('oiuBlueRsiCandleMode')?.value==='live')renderBlueRsiMonitor();}
+     const liveKey=key;if(k.x===true)blueRsiLiveCandles.delete(liveKey);else blueRsiLiveCandles.set(liveKey,row);
+     if($('oiuBlueRsiCandleMode')?.value==='live')renderBlueRsiMonitor();
     }
     if(k.x!==true)return;
     macdLastClosedCandleAt=Date.now();
-    const key=k.s+'|'+k.i,rows=macdCandles.get(key)||[];
-    const row=[Number(k.t),Number(k.o),Number(k.h),Number(k.l),Number(k.c),Number(k.v),Number(k.T),Number(k.q),Number(k.n),Number(k.V),Number(k.Q),Number(k.B||0)];
-    if(!row.every(Number.isFinite))return;
-    const pos=rows.findIndex(x=>Number(x[0])===row[0]);if(pos>=0)rows[pos]=row;else rows.push(row);
+    const rows=macdCandles.get(key)||[],pos=rows.findIndex(x=>Number(x[0])===row[0]);
+    if(pos>=0)rows[pos]=row;else rows.push(row);
     rows.sort((a,b)=>Number(a[0])-Number(b[0]));if(rows.length>120)rows.splice(0,rows.length-120);
     macdCandles.set(key,rows);calculateMacd(key);renderBoxes();
    }catch(e){}
@@ -2391,7 +2400,10 @@ updateUniverseControls();
    if(macdSockets.get(index)!==ws)return;
    macdSockets.delete(index);if(wasOpen)macdSocketOpen=Math.max(0,macdSocketOpen-1);renderBoxes();
    if(!running||generation!==macdGeneration)return;
-   macdReconnectCount++;renderWsDiagnostic();
+   macdReconnectCount++;
+   // Mark this chunk's candle feeds stale so the next seed pass backfills any disconnect gap.
+   for(const symbol of symbols)for(const tf of [...new Set(['1m','3m',...enabledTFs(),...RED_MACD_TFS])])macdSeeded.delete(symbol+'|'+tf);
+   renderWsDiagnostic();
    const delay=macdRetry.get(index)||1000;macdRetry.set(index,Math.min(delay*2,30000));
    setTimeout(()=>connectMacdChunk(index,symbols,generation),delay);
   };
