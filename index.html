@@ -2139,10 +2139,10 @@ updateUniverseControls();
    }).filter(x=>Number.isFinite(x.rsi)&&passesPriceChangeGate(x.priceChange)&&(x.macdRed&&x.stRed&&x.rsi>=threshold))
     .sort((a,b)=>(a.macd?.histogram??0)-(b.macd?.histogram??0));
    count.textContent=String(rows.length);
-   target.innerHTML=rows.length?rows.map(x=>{const pc=Number.isFinite(x.priceChange)?(x.priceChange>0?'+':'')+x.priceChange.toFixed(2)+'%':'—',pcClass=!Number.isFinite(x.priceChange)?'change-neutral':x.priceChange>0?'change-positive':x.priceChange<0?'change-negative':'change-neutral';return '<div class="oiu-red-macd-row'+(x.rsi>83?' rsi83-alert':'')+'"><strong>'+x.symbol+'</strong><span class="oiu-red-macd-value">RSI '+x.rsi.toFixed(1)+' · '+(x.rsi>83?'RSI >83':(x.macdRed?'MACD RED':'')+(x.macdRed&&x.stRed?' + ':'')+(x.stRed?'ST RED':''))+'</span><span class="oiu-alert-price '+pcClass+'">'+pc+'</span></div>';}).join(''):'<div class="empty">No coins meet (red '+tf+' MACD OR red '+tf+' ST) + RSI ≥ '+threshold+' OR RSI > 83</div>';
+   target.innerHTML=rows.length?rows.map(x=>{const pc=Number.isFinite(x.priceChange)?(x.priceChange>0?'+':'')+x.priceChange.toFixed(2)+'%':'—',pcClass=!Number.isFinite(x.priceChange)?'change-neutral':x.priceChange>0?'change-positive':x.priceChange<0?'change-negative':'change-neutral';return '<div class="oiu-red-macd-row'+(x.rsi>83?' rsi83-alert':'')+'"><strong>'+x.symbol+'</strong><span class="oiu-red-macd-value">RSI '+x.rsi.toFixed(1)+' · '+((x.macdRed?'MACD RED':'')+(x.macdRed&&x.stRed?' + ':'')+(x.stRed?'ST RED':''))+'</span><span class="oiu-alert-price '+pcClass+'">'+pc+'</span></div>';}).join(''):'<div class="empty">No coins meet red '+tf+' MACD AND red '+tf+' ST + RSI ≥ '+threshold+'</div>';
   }
   const status=$('oiuRedMacdStatus');
-  if(status)status.textContent=redMacdCoins.length+' monitored coins · '+($('oiuRedMacdRequireOi').checked?'24H OI gate ON':'24H OI gate OFF')+' · completed candles · (MACD red OR same-timeframe ST red) + RSI(14)';
+  if(status)status.textContent=redMacdCoins.length+' monitored coins · '+($('oiuRedMacdRequireOi').checked?'24H OI gate ON':'24H OI gate OFF')+' · completed candles · (MACD red AND same-timeframe ST red) + RSI(14)';
  }
  function renderBoxes(){
   const selected=new Set(enabledTFs()),rejectionRows=[];
