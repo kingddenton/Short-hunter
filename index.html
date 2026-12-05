@@ -2324,20 +2324,29 @@ updateUniverseControls();
   macdSeedInFlight.add(flightKey);renderWsDiagnostic();
   let seeded=false;
   try{
+   const minCandles=tf==='15m'?100:35;
    for(let attempt=0;attempt<3&&!seeded&&generation===macdGeneration&&running;attempt++){
     try{
      if(attempt)await new Promise(resolve=>setTimeout(resolve,1200*attempt));
-     const response=await fetch(BASE+'/fapi/v1/klines?symbol='+encodeURIComponent(symbol)+'&interval='+tf+'&limit=150',{cache:'no-store'});
-     if(!response.ok)throw new Error('Binance HTTP '+response.status);
-     const rows=await response.json();
-     if(generation!==macdGeneration)return false;
-     const minCandles=tf==='15m'?100:35;
-     if(!Array.isArray(rows)||rows.length<minCandles)throw new Error('Insufficient seed candles');
-     const closed=rows.filter(x=>Number(x[6])<Date.now()).slice(-150);
+     // Reuse the shared scanner/WebSocket candle cache before making another REST request.
+     let cachedRows=candleCache.get(key)||[];
+     let closed=cachedRows.filter(row=>Number(row[6])<Date.now()).slice(-120);
+     if(closed.length<minCandles){
+      const response=await fetch(BASE+'/fapi/v1/klines?symbol='+encodeURIComponent(symbol)+'&interval='+tf+'&limit=150',{cache:'no-store'});
+      if(!response.ok)throw new Error('Binance HTTP '+response.status);
+      const fetched=await response.json();
+      if(generation!==macdGeneration)return false;
+      if(!Array.isArray(fetched)||fetched.length<minCandles)throw new Error('Insufficient seed candles');
+      const mergedCache=new Map(cachedRows.map(row=>[Number(row[0]),row]));
+      for(const row of fetched)mergedCache.set(Number(row[0]),row);
+      const sharedRows=[...mergedCache.values()].sort((a,b)=>Number(a[0])-Number(b[0])).slice(-120);
+      candleCache.set(key,sharedRows);
+      closed=sharedRows.filter(row=>Number(row[6])<Date.now()).slice(-120);
+     }
      if(closed.length<minCandles)throw new Error(tf==='15m'?'Insufficient completed candles for 15m EMA history':'Insufficient completed candles');
      const merged=new Map(closed.map(row=>[Number(row[0]),row]));
      for(const row of (macdCandles.get(key)||[]))merged.set(Number(row[0]),row);
-     const combined=[...merged.values()].sort((a,b)=>Number(a[0])-Number(b[0])).slice(-150);
+     const combined=[...merged.values()].sort((a,b)=>Number(a[0])-Number(b[0])).slice(-120);
      macdCandles.set(key,combined);calculateMacd(key);macdSeeded.add(key);seeded=true;
     }catch(e){if(/429|418/.test(String(e?.message||'')))await new Promise(resolve=>setTimeout(resolve,5000));}
    }
