@@ -2471,7 +2471,7 @@ updateUniverseControls();
 (()=> {
  const $=id=>document.getElementById(id),BASE='https://fapi.binance.com',WS='wss://fstream.binance.com/market/stream?streams=';
  const TFS=['1m','3m','5m'],MIN_VOL=2000000,PERIOD=14,STORE='shortHunterBlueRsiIndependent_v1';
- let active=false,generation=0,universeAt=0,universe=[],sockets=new Map(),retry=new Map(),socketOpen=0,messageCount=0,reconnects=0,lastMessage=0,seeded=new Set(),seedFlights=new Set(),loop=null,universeKey='';
+ let active=false,generation=0,universeAt=0,universe=[],sockets=new Map(),retry=new Map(),socketOpen=0,messageCount=0,reconnects=0,lastMessage=0,seeded=new Set(),seedFlights=new Set(),loop=null,universeKey='',renderTimer=null;
  const candles=new Map(),liveRows=new Map();
  const stamp=t=>new Date(t).toLocaleTimeString();
  const status=(msg)=>{const el=$('blueRsiStatus');if(el)el.textContent=msg;};
@@ -2497,7 +2497,9 @@ updateUniverseControls();
   rows.sort((a,b)=>b.value-a.value);
   $('blueRsiCount').textContent=String(rows.length);
   $('blueRsiAlerts').innerHTML=rows.length?rows.map(x=>'<div class="oiu-red-macd-row rsi83-alert"><strong>'+x.symbol+'</strong><span class="oiu-red-macd-value">'+x.tf+' RSI '+x.value.toFixed(1)+'</span></div>').join(''):'<div class="empty">No coins currently exceed their RSI thresholds</div>';
-  if(active)status(universe.length+' eligible USDT perpetuals · $2M+ 24h quote volume · '+socketOpen+'/'+sockets.size+' sockets · '+seeded.size+' candle sets seeded · '+messageCount.toLocaleString()+' updates · '+(lastMessage?stamp(lastMessage):'waiting for data'));
+  if(active)status(universe.length+' eligible USDT perpetuals · $2M+ 24h quote volume · '+socketOpen+'/'+sockets.size+' sockets · '+seeded.size+' candle sets seeded · '+messageCount.toLocaleString()+' updates · '+reconnects+' reconnects · '+(lastMessage?stamp(lastMessage):'waiting for data'));
+ }
+ function queueRender(){if(renderTimer!==null)return;renderTimer=setTimeout(()=>{renderTimer=null;render();},750);
  }
  async function refreshUniverse(force=false){
   if(!force&&Date.now()-universeAt<5*60*1000)return;
@@ -2514,21 +2516,21 @@ updateUniverseControls();
   const key=k.s+'|'+k.i,row=[Number(k.t),Number(k.o),Number(k.h),Number(k.l),Number(k.c),Number(k.v),Number(k.T),Number(k.q),Number(k.n),Number(k.V),Number(k.Q),Number(k.B||0)];
   if(!row.slice(0,7).every(Number.isFinite))return;
   liveRows.set(key,row);
-  if(k.x){const list=candles.get(key)||[],i=list.findIndex(x=>x[0]===row[0]);if(i>=0)list[i]=row;else list.push(row);list.sort((a,b)=>a[0]-b[0]);if(list.length>120)list.splice(0,list.length-120);candles.set(key,list);liveRows.delete(key);seeded.add(key);}
+  if(k.x){const list=candles.get(key)||[],i=list.findIndex(x=>x[0]===row[0]);if(i>=0)list[i]=row;else list.push(row);list.sort((a,b)=>a[0]-b[0]);if(list.length>120)list.splice(0,list.length-120);candles.set(key,list);liveRows.delete(key);}
  }
  function connectChunk(index,symbols,gen){
   if(!active||gen!==generation||!symbols.length)return;
   const streams=symbols.flatMap(symbol=>TFS.map(tf=>symbol.toLowerCase()+'@kline_'+tf));
   const ws=new WebSocket(WS+streams.join('/'));let opened=false;sockets.set(index,ws);
-  ws.onopen=()=>{if(sockets.get(index)!==ws)return;opened=true;socketOpen++;retry.set(index,1000);render();};
-  ws.onmessage=e=>{if(sockets.get(index)!==ws)return;messageCount++;lastMessage=Date.now();try{const p=JSON.parse(e.data),k=p.data&&p.data.k;if(k)ingest(k);}catch(err){}render();};
+  ws.onopen=()=>{if(sockets.get(index)!==ws)return;opened=true;socketOpen++;retry.set(index,1000);queueRender();};
+  ws.onmessage=e=>{if(sockets.get(index)!==ws)return;messageCount++;lastMessage=Date.now();try{const p=JSON.parse(e.data),k=p.data&&p.data.k;if(k)ingest(k);}catch(err){}queueRender();};
   ws.onerror=()=>{};
-  ws.onclose=()=>{if(sockets.get(index)!==ws)return;sockets.delete(index);if(opened)socketOpen=Math.max(0,socketOpen-1);if(!active||gen!==generation)return;reconnects++;const delay=retry.get(index)||1000;retry.set(index,Math.min(delay*2,30000));setTimeout(()=>connectChunk(index,symbols,gen),delay);render();};
+  ws.onclose=()=>{if(sockets.get(index)!==ws)return;sockets.delete(index);if(opened)socketOpen=Math.max(0,socketOpen-1);if(!active||gen!==generation)return;reconnects++;const delay=retry.get(index)||1000;retry.set(index,Math.min(delay*2,30000));setTimeout(()=>connectChunk(index,symbols,gen),delay);queueRender();};
  }
  async function seedOne(symbol,tf,gen){
   const key=symbol+'|'+tf;if(seeded.has(key)||seedFlights.has(key))return;seedFlights.add(key);
   try{const r=await fetch(BASE+'/fapi/v1/klines?symbol='+encodeURIComponent(symbol)+'&interval='+tf+'&limit=100',{cache:'no-store'});if(!r.ok)throw Error('Klines HTTP '+r.status);const data=await r.json();if(gen!==generation)return;const closed=data.filter(x=>Number(x[6])<Date.now());if(closed.length<PERIOD+1)throw Error('Insufficient history');const merged=new Map(closed.map(x=>[Number(x[0]),x]));for(const x of candles.get(key)||[])merged.set(x[0],x);const all=[...merged.values()].sort((a,b)=>Number(a[0])-Number(b[0])).slice(-120);candles.set(key,all);seeded.add(key);
-  }catch(e){}finally{seedFlights.delete(key);render();}
+  }catch(e){}finally{seedFlights.delete(key);queueRender();}
  }
  async function syncFeeds(){
   const symbols=universe.map(x=>x.symbol),key=symbols.join(',');
@@ -2550,7 +2552,7 @@ updateUniverseControls();
  $('oiuStop').addEventListener('click',()=>stop());
  $('oiuScanNow').addEventListener('click',()=>{if(active){universeAt=0;cycle();}});
  $('oiuClear').addEventListener('click',()=>{stop();universe=[];universeAt=0;universeKey='';candles.clear();liveRows.clear();seeded.clear();seedFlights.clear();render();status('Blue RSI engine cleared');});
- load();render();
+ load();render();setInterval(()=>{if(active)render();},1500);
 })();
 </script>
 </script>
