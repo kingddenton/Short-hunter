@@ -2406,7 +2406,7 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
     const liveValue=qty*price,change=(liveValue-base.value)/base.value*100;
     if(change>threshold)hits.push({symbol,change,liveValue,updated:time});
    }catch(e){errors++;}
-   done++;if(done%25===0)$('oiuStatus').textContent='Building OI universe · '+done+'/'+symbols.length+' · '+hits.length+' qualifying';
+   done++;if(done%10===0||done===symbols.length)$('oiuStatus').textContent='Building 24h OI universe · '+done+'/'+symbols.length+' checked · '+hits.length+' qualifying · '+errors+' errors';
   });
   // The diagnostic universe starts only after both upstream checks: 24h quote volume and 24h OI increase.
   const oiQualified=hits.sort((a,b)=>b.change-a.change);
@@ -2488,7 +2488,7 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
   for(const ws of macdSockets.values()){ws.onclose=null;ws.onerror=null;try{ws.close();}catch(e){}}
   macdSockets.clear();macdSocketOpen=0;
  }
- function stopMacdSockets(){macdGeneration++;removeSharedKlineOwner('oiuMacd');closeMacdSockets();macdRetry.clear();}
+ function stopMacdSockets(){macdGeneration++;removeSharedKlineOwner('oiuMacd');closeMacdSockets();macdRetry.clear();macdSubscribedCoins=0;macdSubscribedTfCount=0;macdPlannedConnections=0;macdSocketOpen=0;}
  function handleMacdKline(k){
   macdMessageCount++;macdLastMessageAt=Date.now();renderWsDiagnostic();
   if(!k||k.x!==true)return;
@@ -2529,7 +2529,7 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
   finally{busy=false;}
  }
  function schedule(){if(!running)return;scan(false).finally(()=>{if(running)timer=setTimeout(schedule,Math.max(30000,Number($('oiuRefresh').value)||30000));});}
- $('oiuStart').onclick=()=>{if(running)return;running=true;$('oiuStart').disabled=true;$('oiuStop').disabled=false;scan(true).finally(()=>{if(running)timer=setTimeout(schedule,Math.max(30000,Number($('oiuRefresh').value)||30000));});};
+ $('oiuStart').onclick=()=>{if(running)return;running=true;$('oiuStart').disabled=true;$('oiuStop').disabled=false;$('oiuStatus').textContent='Starting · loading eligible USDT contracts and building the 24h OI universe…';renderWsDiagnostic();scan(true).finally(()=>{if(running)timer=setTimeout(schedule,Math.max(30000,Number($('oiuRefresh').value)||30000));});};
  $('oiuStop').onclick=()=>{running=false;if(timer)clearTimeout(timer);timer=null;stopVolumeFeeds();stopMacdSockets();$('oiuStart').disabled=false;$('oiuStop').disabled=true;$('oiuStatus').textContent='Stopped · universe and box contents retained';macdPlannedConnections=0;renderBoxes();};
  $('oiuScanNow').onclick=()=>scan(true);
  $('oiuClear').onclick=()=>{universe=[];universeAt=0;stopVolumeFeeds();stopMacdSockets();macdSymbolsKey='';macdReadings.clear();macdCandles.clear();macdSeeded.clear();macdSubscribedCoins=0;macdSubscribedTfCount=0;macdPlannedConnections=0;renderUniverse();$('oiuStatus').textContent='Boxes cleared · scan to rebuild the 24h OI universe';};
@@ -2552,7 +2552,7 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
  document.querySelectorAll('#oiuRsiFilters input').forEach(el=>el.addEventListener('input',()=>{renderBoxes();saveOiuSettings();}));
  for(const id of ['oiuRsiColourMin','oiuRsiColourMax'])$(id).addEventListener('input',()=>renderBoxes());
  $('oiuMacdMaxDisplayMinutes').addEventListener('input',()=>renderBoxes());
- setInterval(renderBoxes,1000);
+ setInterval(()=>{renderWsDiagnostic();renderBoxes();},1000);
  $('oiuPriceChangeLimit').addEventListener('input',()=>renderBoxes());
  $('oiuPriceChangeEnabled').addEventListener('change',()=>renderBoxes());
  $('oiuBearishRsiThreshold').addEventListener('input',()=>renderBoxes());
