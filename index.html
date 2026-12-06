@@ -131,7 +131,15 @@ body .alert-entry > .alert-change.change-neutral{
 
 
 .oiu-diagnostic{margin-top:18px}.oiu-diagnostic h3{font-size:15px;margin:0}.oiu-diag-summary{display:flex;gap:12px;flex-wrap:wrap;margin:8px 0;color:var(--muted);font-size:12px}.oiu-diag-table{width:100%;border-collapse:collapse;font-size:12px}.oiu-diag-table th,.oiu-diag-table td{text-align:left;padding:8px;border-top:1px solid var(--line);white-space:nowrap}.oiu-diag-table th{color:var(--muted)}.oiu-diag-tf{display:inline-block;margin:2px 4px 2px 0;padding:3px 6px;border:1px solid var(--line);border-radius:5px}.oiu-diag-tf.ok{color:var(--green);border-color:#286b56}.oiu-diag-tf.err{color:var(--red);border-color:#7d3944}
-#coinSearchInput{margin-left:auto;width:min(340px,42vw);min-width:180px;background:#0b1020;color:var(--text);border:1px solid #3b5278;border-radius:8px;padding:10px 12px;font:inherit;outline:none}#coinSearchInput:focus{border-color:#5795ed;box-shadow:0 0 0 2px #245cba55}[data-coin-search-hidden="true"]{display:none!important}@media(max-width:560px){.app-tabs{flex-wrap:wrap}.app-tabs #coinSearchInput{order:3;width:100%;max-width:none;margin:2px 0 0}.app-tabs #coinSearchCount{margin-left:auto}}</style>
+#coinSearchInput{margin-left:auto;width:min(340px,42vw);min-width:180px;background:#0b1020;color:var(--text);border:1px solid #3b5278;border-radius:8px;padding:10px 12px;font:inherit;outline:none}#coinSearchInput:focus{border-color:#5795ed;box-shadow:0 0 0 2px #245cba55}[data-coin-search-hidden="true"]{display:none!important}@media(max-width:560px){.app-tabs{flex-wrap:wrap}.app-tabs #coinSearchInput{order:3;width:100%;max-width:none;margin:2px 0 0}.app-tabs #coinSearchCount{margin-left:auto}}
+.blue-rsi-threshold-panel{border:1px solid #315f99;background:rgba(45,130,255,.07);border-radius:8px;padding:9px 10px;margin:8px 0}
+.blue-rsi-threshold-panel h3{margin:0 0 8px;color:#8fc2ff;font-size:12px;letter-spacing:.04em}
+.blue-rsi-thresholds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.blue-rsi-threshold{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;color:var(--muted);font-size:12px}
+.blue-rsi-threshold label{white-space:nowrap}
+.blue-rsi-threshold input{width:68px;min-width:0;box-sizing:border-box;background:#0b1020;color:var(--text);border:1px solid #426b9d;border-radius:5px;padding:6px;font-size:13px}
+@media(max-width:700px){.blue-rsi-thresholds{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.blue-rsi-threshold{justify-content:space-between}.blue-rsi-threshold input{width:72px}}
+</style>
 </head>
 <body>
 <header><h1>SHORT HUNTER</h1></header>
@@ -2088,16 +2096,21 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
   <div class="oiu-red-macd-thresholds">
    <div class="oiu-red-macd-filter"><label class="note" for="oiuRedMacd5mRsi">5m RSI min</label><input id="oiuRedMacd5mRsi" type="number" min="0" max="100" step="0.1" value="55"></div>
    <div class="oiu-red-macd-filter"><label class="note" for="oiuRedMacd15mRsi">15m RSI min</label><input id="oiuRedMacd15mRsi" type="number" min="0" max="100" step="0.1" value="55"></div>
-   <div class="oiu-red-macd-filter"><label class="note" for="blueRsi1mThreshold">1m RSI &gt;</label><input id="blueRsi1mThreshold" type="number" min="0" max="100" step="0.1" value="90"></div>
-   <div class="oiu-red-macd-filter"><label class="note" for="blueRsi3mThreshold">3m RSI &gt;</label><input id="blueRsi3mThreshold" type="number" min="0" max="100" step="0.1" value="83"></div>
-   <div class="oiu-red-macd-filter"><label class="note" for="blueRsi5mThreshold">5m RSI &gt;</label><input id="blueRsi5mThreshold" type="number" min="0" max="100" step="0.1" value="83"></div>
-   <div class="oiu-red-macd-filter"><label class="note" for="blueRsi15mThreshold">15m RSI &gt;</label><input id="blueRsi15mThreshold" type="number" min="0" max="100" step="0.1" value="90"></div>
-   <div class="oiu-red-macd-filter"><label class="note" for="blueRsi30mThreshold">30m RSI &gt;</label><input id="blueRsi30mThreshold" type="number" min="0" max="100" step="0.1" value="90"></div>
-   <div class="oiu-red-macd-filter"><label class="note" for="blueRsi1hThreshold">1h RSI &gt;</label><input id="blueRsi1hThreshold" type="number" min="0" max="100" step="0.1" value="90"></div>
-   <div class="oiu-red-macd-filter"><label class="note" for="blueRsi2hThreshold">2h RSI &gt;</label><input id="blueRsi2hThreshold" type="number" min="0" max="100" step="0.1" value="90"></div>
-   <div class="oiu-red-macd-filter"><label class="note" for="blueRsi4hThreshold">4h RSI &gt;</label><input id="blueRsi4hThreshold" type="number" min="0" max="100" step="0.1" value="90"></div>
   </div>
-  <div class="note">Blue Alert compares these thresholds with the existing RSI values in the eight timeframe monitor boxes.</div>
+  <div class="blue-rsi-threshold-panel">
+   <h3>BLUE ALERT RSI THRESHOLDS</h3>
+   <div class="blue-rsi-thresholds">
+    <div class="blue-rsi-threshold"><label for="blueRsi1mThreshold">1m RSI &gt;</label><input id="blueRsi1mThreshold" type="number" min="0" max="100" step="0.1" value="90"></div>
+    <div class="blue-rsi-threshold"><label for="blueRsi3mThreshold">3m RSI &gt;</label><input id="blueRsi3mThreshold" type="number" min="0" max="100" step="0.1" value="83"></div>
+    <div class="blue-rsi-threshold"><label for="blueRsi5mThreshold">5m RSI &gt;</label><input id="blueRsi5mThreshold" type="number" min="0" max="100" step="0.1" value="83"></div>
+    <div class="blue-rsi-threshold"><label for="blueRsi15mThreshold">15m RSI &gt;</label><input id="blueRsi15mThreshold" type="number" min="0" max="100" step="0.1" value="90"></div>
+    <div class="blue-rsi-threshold"><label for="blueRsi30mThreshold">30m RSI &gt;</label><input id="blueRsi30mThreshold" type="number" min="0" max="100" step="0.1" value="90"></div>
+    <div class="blue-rsi-threshold"><label for="blueRsi1hThreshold">1h RSI &gt;</label><input id="blueRsi1hThreshold" type="number" min="0" max="100" step="0.1" value="90"></div>
+    <div class="blue-rsi-threshold"><label for="blueRsi2hThreshold">2h RSI &gt;</label><input id="blueRsi2hThreshold" type="number" min="0" max="100" step="0.1" value="90"></div>
+    <div class="blue-rsi-threshold"><label for="blueRsi4hThreshold">4h RSI &gt;</label><input id="blueRsi4hThreshold" type="number" min="0" max="100" step="0.1" value="90"></div>
+   </div>
+   <div class="note">Each timeframe has its own editable threshold. Blue Alert uses the existing RSI values; no extra Binance requests.</div>
+  </div>
   <div class="oiu-red-macd-controls">
    <span class="note">Shared RSI data · no extra Binance requests</span><button id="blueRsiRefresh" type="button" class="small-btn">Refresh</button><button id="blueRsiClear" type="button" class="small-btn">Clear</button>
    <span class="note" id="blueRsiStatus">Connected to shared RSI engine · stopped</span>
