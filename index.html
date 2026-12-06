@@ -1895,6 +1895,7 @@ function updateUniverseControls(){
 }
 $('universeMode').onchange=updateUniverseControls;
 updateUniverseControls();
+window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getSharedOpenInterestHistory,setSharedKlineOwner,removeSharedKlineOwner,sharedKlineStats,setSharedAggTradeOwner,removeSharedAggTradeOwner,sharedAggTradeStats};
 })();
 </script>
 
@@ -2137,6 +2138,7 @@ updateUniverseControls();
 </section>
 <script>
 (()=>{
+ const {sharedBinanceJson,getSharedOpenInterest,getSharedOpenInterestHistory,setSharedKlineOwner,removeSharedKlineOwner,sharedKlineStats,setSharedAggTradeOwner,removeSharedAggTradeOwner,sharedAggTradeStats}=window.__shortHunterSharedData;
  const $=id=>document.getElementById(id),BASE='https://fapi.binance.com';
  const TFS=['1m','3m','5m','15m','30m','1h','4h','6h'];
  const RED_MACD_TFS=['5m','15m'];
@@ -2616,6 +2618,7 @@ updateUniverseControls();
 </script>
 <script>
 (()=> {
+ const {sharedBinanceJson,setSharedKlineOwner,sharedKlineStats}=window.__shortHunterSharedData;
  const $=id=>document.getElementById(id),BASE='https://fapi.binance.com',WS='wss://fstream.binance.com/market/stream?streams=';
  const TFS=['1m','3m','5m'],MIN_VOL=2000000,PERIOD=14,STORE='shortHunterBlueRsiIndependent_v1';
  let active=false,generation=0,universeAt=0,universe=[],sockets=new Map(),retry=new Map(),socketOpen=0,messageCount=0,reconnects=0,lastMessage=0,seeded=new Set(),seedFlights=new Set(),loop=null,universeKey='',renderTimer=null;
