@@ -2250,20 +2250,21 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
   const groups={BULLISH:[],BEARISH:[],NEUTRAL:[],PENDING:[]};
   for(const coin of macdAlertCoins.slice().sort((a,b)=>a.symbol.localeCompare(b.symbol))){
    const macd=macdReadings.get(coin.symbol+'|15m'),direction=macd?.direction||'PENDING';
-   (groups[groups[direction]?direction:'PENDING']).push({symbol:coin.symbol,macd});
+   const rsi=oiuRsiValue(coin.symbol,'15m');
+   (groups[groups[direction]?direction:'PENDING']).push({symbol:coin.symbol,rsi});
   }
   const configs=[
-   ['BULLISH','oiuMacdUniverseGreen','oiuMacdUniverseGreenCount','GREEN'],
-   ['BEARISH','oiuMacdUniverseRed','oiuMacdUniverseRedCount','RED'],
-   ['NEUTRAL','oiuMacdUniverseNeutral','oiuMacdUniverseNeutralCount','NEUTRAL'],
-   ['PENDING','oiuMacdUniversePending','oiuMacdUniversePendingCount','PENDING']
+   ['BULLISH','oiuMacdUniverseGreen','oiuMacdUniverseGreenCount'],
+   ['BEARISH','oiuMacdUniverseRed','oiuMacdUniverseRedCount'],
+   ['NEUTRAL','oiuMacdUniverseNeutral','oiuMacdUniverseNeutralCount'],
+   ['PENDING','oiuMacdUniversePending','oiuMacdUniversePendingCount']
   ];
-  for(const [key,bodyId,countId,label] of configs){
+  for(const [key,bodyId,countId] of configs){
    const body=$(bodyId),count=$(countId);if(!body||!count)continue;
    count.textContent=String(groups[key].length);
    body.innerHTML=groups[key].length?groups[key].map(x=>{
-    const hist=Number.isFinite(x.macd?.histogram)?x.macd.histogram.toFixed(8):'—';
-    return '<div class="oiu-red-macd-row"><strong>'+x.symbol+'</strong><span class="status">'+label+' · '+hist+'</span></div>';
+    const value=Number.isFinite(x.rsi)?x.rsi.toFixed(1):'—';
+    return '<div class="oiu-red-macd-row"><strong>'+x.symbol+'</strong><span class="oiu-red-macd-value" style="color:var(--text)">'+value+'</span></div>';
    }).join(''):'<div class="empty">No coins</div>';
   }
   const total=$('oiuMacdUniverseDiagCount');
