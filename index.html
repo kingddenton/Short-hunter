@@ -514,6 +514,7 @@ async function sharedBinanceJson(url){
  const request=(async()=>{
   await acquireSharedRestSlot();
   try{
+   if(Date.now()<sharedBinanceCooldownUntil){const error=new Error('Binance shared cooldown active');error.status=429;error.retryAfter=Math.ceil((sharedBinanceCooldownUntil-Date.now())/1000);throw error;}
    sharedRestMetrics.networkRequests++;if(typeof performance!=='undefined'&&performance&&Number.isFinite(performance.restRequests))performance.restRequests++;
    const response=await fetch(url,{cache:'no-store'});
    if(!response.ok){const retryAfter=Math.max(1,Number(response.headers.get('Retry-After'))||(response.status===418?120:60));if(response.status===418||response.status===429)sharedBinanceCooldownUntil=Math.max(sharedBinanceCooldownUntil,Date.now()+retryAfter*1000);const error=new Error('Binance HTTP '+response.status);error.status=response.status;error.retryAfter=retryAfter;throw error;}
