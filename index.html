@@ -1784,10 +1784,12 @@ async function scanLoop(){
  }
 }
 function start(){
- if(running)return;
  if(Date.now()<rateLimitUntil){status('Binance cooldown active · wait '+Math.ceil((rateLimitUntil-Date.now())/1000)+'s before restarting');return}
- running=true;
+ // Always ensure Blue RSI is running when Start is pressed, even if the
+ // main scanner is already marked running.
  if(window.__shortHunterBlueRsi)window.__shortHunterBlueRsi.start();
+ if(running)return;
+ running=true;
  $('startBtn').disabled=true;$('stopBtn').disabled=false;
  scanLoop();
 }
