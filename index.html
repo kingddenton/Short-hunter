@@ -507,9 +507,9 @@ function sharedRestTtl(url){
  return 2000;
 }
 async function sharedBinanceJson(url){
- const now=Date.now();if(now<sharedBinanceCooldownUntil){const error=new Error('Binance shared cooldown · retry in '+Math.ceil((sharedBinanceCooldownUntil-now)/1000)+'s');error.status=429;error.retryAfter=Math.ceil((sharedBinanceCooldownUntil-now)/1000);throw error;}
- const ttl=sharedRestTtl(url),cached=sharedRestCache.get(url);
+ const now=Date.now(),ttl=sharedRestTtl(url),cached=sharedRestCache.get(url);
  if(cached&&now-cached.time<ttl){sharedRestMetrics.cacheHits++;return cached.value;}
+ if(now<sharedBinanceCooldownUntil){const error=new Error('Binance shared cooldown · retry in '+Math.ceil((sharedBinanceCooldownUntil-now)/1000)+'s');error.status=429;error.retryAfter=Math.ceil((sharedBinanceCooldownUntil-now)/1000);throw error;}
  const pending=sharedRestFlights.get(url);if(pending){sharedRestMetrics.coalesced++;return pending;}
  const request=(async()=>{
   await acquireSharedRestSlot();
