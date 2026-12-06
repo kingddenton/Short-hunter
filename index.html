@@ -2691,7 +2691,7 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
   }
   rows.sort((a,b)=>b.value-a.value);
   $('blueRsiCount').textContent=String(rows.length);
-  $('blueRsiAlerts').innerHTML=rows.length?rows.map(x=>'<div class="oiu-red-macd-row rsi83-alert"><strong>'+x.symbol+'</strong><span class="oiu-red-macd-value">'+x.tf+' RSI '+x.value.toFixed(1)+'</span></div>').join(''):'<div class="empty">No coins currently exceed their RSI thresholds</div>';
+  $('blueRsiAlerts').innerHTML=rows.length?rows.map(x=>'<div class="oiu-red-macd-row rsi83-alert"><strong>'+x.symbol+'</strong><span class="oiu-red-macd-value">'+x.tf+' '+x.value.toFixed(1)+'</span></div>').join(''):'<div class="empty">No coins currently exceed their RSI thresholds</div>';
   const sharedStats=sharedKlineStats('blueRsi'),blueOpen=sharedStats.streams?sharedStats.open:0,blueConnections=sharedStats.streams?sharedStats.connections:0;socketOpen=blueOpen;if(active)status(universe.length+' eligible USDT perpetuals · $2M+ 24h quote volume · '+blueOpen+'/'+blueConnections+' shared connections · '+seeded.size+' candle sets seeded · '+messageCount.toLocaleString()+' updates · '+sharedStats.reconnects+' reconnects · '+(lastMessage?stamp(lastMessage):'waiting for data'));
  }
  function queueRender(){if(renderTimer!==null)return;renderTimer=setTimeout(()=>{renderTimer=null;render();},750);
