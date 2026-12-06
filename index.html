@@ -495,6 +495,9 @@ const candleCache=window.__shortHunterCandleCache||(window.__shortHunterCandleCa
 const sharedRestCache=window.__shortHunterRestCache||(window.__shortHunterRestCache=new Map());
 const sharedRestFlights=window.__shortHunterRestFlights||(window.__shortHunterRestFlights=new Map());
 const sharedRestMetrics={networkRequests:0,cacheHits:0,coalesced:0};
+let sharedBinanceCooldownUntil=0,sharedRestActive=0;const sharedRestQueue=[];
+function acquireSharedRestSlot(){if(sharedRestActive<20){sharedRestActive++;return Promise.resolve();}return new Promise(resolve=>sharedRestQueue.push(resolve));}
+function releaseSharedRestSlot(){const next=sharedRestQueue.shift();if(next)next();else sharedRestActive=Math.max(0,sharedRestActive-1);}
 function sharedRestTtl(url){
  if(url.includes('/exchangeInfo'))return 30*60*1000;
  if(url.includes('/ticker/24hr')||url.includes('/premiumIndex'))return 5000;
@@ -504,14 +507,18 @@ function sharedRestTtl(url){
  return 2000;
 }
 async function sharedBinanceJson(url){
- const now=Date.now(),ttl=sharedRestTtl(url),cached=sharedRestCache.get(url);
+ const now=Date.now();if(now<sharedBinanceCooldownUntil){const error=new Error('Binance shared cooldown · retry in '+Math.ceil((sharedBinanceCooldownUntil-now)/1000)+'s');error.status=429;error.retryAfter=Math.ceil((sharedBinanceCooldownUntil-now)/1000);throw error;}
+ const ttl=sharedRestTtl(url),cached=sharedRestCache.get(url);
  if(cached&&now-cached.time<ttl){sharedRestMetrics.cacheHits++;return cached.value;}
  const pending=sharedRestFlights.get(url);if(pending){sharedRestMetrics.coalesced++;return pending;}
  const request=(async()=>{
-  sharedRestMetrics.networkRequests++;if(typeof performance!=='undefined'&&performance&&Number.isFinite(performance.restRequests))performance.restRequests++;
-  const response=await fetch(url,{cache:'no-store'});
-  if(!response.ok){const error=new Error('Binance HTTP '+response.status);error.status=response.status;error.retryAfter=Math.max(1,Number(response.headers.get('Retry-After'))||(response.status===418?120:60));throw error;}
-  const value=await response.json();sharedRestCache.set(url,{time:Date.now(),value});if(sharedRestCache.size>3000){for(const [key,item] of sharedRestCache){if(Date.now()-item.time>sharedRestTtl(key))sharedRestCache.delete(key);if(sharedRestCache.size<=2500)break;}}return value;
+  await acquireSharedRestSlot();
+  try{
+   sharedRestMetrics.networkRequests++;if(typeof performance!=='undefined'&&performance&&Number.isFinite(performance.restRequests))performance.restRequests++;
+   const response=await fetch(url,{cache:'no-store'});
+   if(!response.ok){const retryAfter=Math.max(1,Number(response.headers.get('Retry-After'))||(response.status===418?120:60));if(response.status===418||response.status===429)sharedBinanceCooldownUntil=Math.max(sharedBinanceCooldownUntil,Date.now()+retryAfter*1000);const error=new Error('Binance HTTP '+response.status);error.status=response.status;error.retryAfter=retryAfter;throw error;}
+   const value=await response.json();sharedRestCache.set(url,{time:Date.now(),value});if(sharedRestCache.size>3000){for(const [key,item] of sharedRestCache){if(Date.now()-item.time>sharedRestTtl(key))sharedRestCache.delete(key);if(sharedRestCache.size<=2500)break;}}return value;
+  }finally{releaseSharedRestSlot();}
  })();
  sharedRestFlights.set(url,request);
  try{return await request;}finally{if(sharedRestFlights.get(url)===request)sharedRestFlights.delete(url);}
