@@ -1785,9 +1785,6 @@ async function scanLoop(){
 }
 function start(){
  if(Date.now()<rateLimitUntil){status('Binance cooldown active · wait '+Math.ceil((rateLimitUntil-Date.now())/1000)+'s before restarting');return}
- // Always ensure Blue RSI is running when Start is pressed, even if the
- // main scanner is already marked running.
- if(window.__shortHunterBlueRsi)window.__shortHunterBlueRsi.start();
  if(running)return;
  running=true;
  $('startBtn').disabled=true;$('stopBtn').disabled=false;
@@ -1795,7 +1792,6 @@ function start(){
 }
 function stop(){
  running=false;
- if(window.__shortHunterBlueRsi)window.__shortHunterBlueRsi.stop();
  stopLiveOIPoller();
  stopCoreMarketStream();
  stopFullMarketMonitorStream();
@@ -2097,7 +2093,7 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
   </div>
   <div class="oiu-red-macd-controls">
    <label class="note">Blue candle mode <select id="blueRsiCandleMode" style="margin-left:4px;background:#0b1020;color:var(--text);border:1px solid var(--line);border-radius:5px;padding:4px"><option value="closed">Closed</option><option value="live">Live</option></select></label>
-   <span class="note">Blue RSI follows the main scanner</span><button id="blueRsiRefresh" type="button" class="small-btn">Refresh</button><button id="blueRsiClear" type="button" class="small-btn">Clear</button>
+   <span class="note">Blue RSI follows the 24H OI Universe</span><button id="blueRsiRefresh" type="button" class="small-btn">Refresh</button><button id="blueRsiClear" type="button" class="small-btn">Clear</button>
    <span class="note" id="blueRsiStatus">Independent engine · stopped</span><span class="note" id="blueRsiHighAlarmStatus">RSI &gt; 93 LIVE HIGH ALARM · arms when started</span>
   </div>
   <div class="oiu-red-macd-panels">
@@ -2534,8 +2530,8 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
   finally{busy=false;}
  }
  function schedule(){if(!running)return;scan(false).finally(()=>{if(running)timer=setTimeout(schedule,Math.max(30000,Number($('oiuRefresh').value)||30000));});}
- $('oiuStart').onclick=()=>{if(running)return;running=true;$('oiuStart').disabled=true;$('oiuStop').disabled=false;$('oiuStatus').textContent='Starting · loading eligible USDT contracts and building the 24h OI universe…';renderWsDiagnostic();scan(true).finally(()=>{if(running)timer=setTimeout(schedule,Math.max(30000,Number($('oiuRefresh').value)||30000));});};
- $('oiuStop').onclick=()=>{running=false;if(timer)clearTimeout(timer);timer=null;stopVolumeFeeds();stopMacdSockets();$('oiuStart').disabled=false;$('oiuStop').disabled=true;$('oiuStatus').textContent='Stopped · universe and box contents retained';macdPlannedConnections=0;renderBoxes();};
+ $('oiuStart').onclick=()=>{if(running)return;running=true;if(window.__shortHunterBlueRsi)window.__shortHunterBlueRsi.start();$('oiuStart').disabled=true;$('oiuStop').disabled=false;$('oiuStatus').textContent='Starting · loading eligible USDT contracts and building the 24h OI universe…';renderWsDiagnostic();scan(true).finally(()=>{if(running)timer=setTimeout(schedule,Math.max(30000,Number($('oiuRefresh').value)||30000));});};
+ $('oiuStop').onclick=()=>{running=false;if(window.__shortHunterBlueRsi)window.__shortHunterBlueRsi.stop();if(timer)clearTimeout(timer);timer=null;stopVolumeFeeds();stopMacdSockets();$('oiuStart').disabled=false;$('oiuStop').disabled=true;$('oiuStatus').textContent='Stopped · universe and box contents retained';macdPlannedConnections=0;renderBoxes();};
  $('oiuScanNow').onclick=()=>scan(true);
  $('oiuClear').onclick=()=>{universe=[];universeAt=0;stopVolumeFeeds();stopMacdSockets();macdSymbolsKey='';macdReadings.clear();macdCandles.clear();macdSeeded.clear();macdSubscribedCoins=0;macdSubscribedTfCount=0;macdPlannedConnections=0;renderUniverse();$('oiuStatus').textContent='Boxes cleared · scan to rebuild the 24h OI universe';};
  document.querySelectorAll('#oiuTfSelectors input').forEach(el=>el.addEventListener('change',()=>{macdSymbolsKey='';if(running)syncMacdFeeds();else renderBoxes();}));
@@ -2743,9 +2739,6 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
  for(const tf of TFS)$('blueRsi'+tf+'Threshold').addEventListener('input',()=>{save();render();});
  $('blueRsiCandleMode').addEventListener('change',()=>{save();render();});
  window.__shortHunterBlueRsi={start,stop,isActive:()=>active,refresh:()=>{if(active){universeAt=0;cycle();}},clear:()=>{const wasActive=active;stop();universe=[];universeAt=0;universeKey='';candles.clear();liveRows.clear();seeded.clear();seedFlights.clear();highAlarmCandles.clear();render();status('Blue RSI engine cleared');$('blueRsiHighAlarmStatus').textContent='RSI > 93 LIVE HIGH ALARM · arms when main scanner starts';if(wasActive)start();}};
- // Explicitly bind Blue RSI to the main Start button as a fail-safe.
- // The start() method is idempotent, so this is safe alongside the main scanner hook.
- $('startBtn').addEventListener('click',()=>{if(!active)start();});
  $('blueRsiRefresh').addEventListener('click',()=>{if(active){universeAt=0;cycle();}else status('Start the main scanner to refresh Blue RSI data');});
  $('blueRsiClear').addEventListener('click',()=>window.__shortHunterBlueRsi.clear());
  load();render();setInterval(()=>{if(active)render();},1500);
