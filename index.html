@@ -2094,7 +2094,7 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
   <div class="oiu-red-macd-controls">
    <label class="note">Blue candle mode <select id="blueRsiCandleMode" style="margin-left:4px;background:#0b1020;color:var(--text);border:1px solid var(--line);border-radius:5px;padding:4px"><option value="closed">Closed</option><option value="live">Live</option></select></label>
    <button id="blueRsiStart" type="button" class="small-btn">Start Blue RSI</button><button id="blueRsiStop" type="button" class="small-btn" disabled>Stop</button><button id="blueRsiRefresh" type="button" class="small-btn">Refresh</button><button id="blueRsiClear" type="button" class="small-btn">Clear</button>
-   <span class="note" id="blueRsiStatus">Independent engine · stopped</span>
+   <span class="note" id="blueRsiStatus">Independent engine · stopped</span><span class="note" id="blueRsiHighAlarmStatus">RSI &gt; 93 LIVE HIGH ALARM · arms when started</span>
   </div>
   <div class="oiu-red-macd-panels">
    <div class="oiu-red-macd-column"><div class="oiu-red-macd-card"><h3>5m RED MACD <span class="status" id="oiuRedMacd5mCount">0</span></h3><div class="oiu-red-macd-list" id="oiuRedMacd5m"><div class="empty">Waiting for candle data</div></div></div></div>
@@ -2622,15 +2622,16 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
  const {sharedBinanceJson,setSharedKlineOwner,sharedKlineStats}=window.__shortHunterSharedData;
  const $=id=>document.getElementById(id),BASE='https://fapi.binance.com',WS='wss://fstream.binance.com/market/stream?streams=';
  const TFS=['1m','3m','5m'],MIN_VOL=2000000,PERIOD=14,STORE='shortHunterBlueRsiIndependent_v1';
- let active=false,generation=0,universeAt=0,universe=[],sockets=new Map(),retry=new Map(),socketOpen=0,messageCount=0,reconnects=0,lastMessage=0,seeded=new Set(),seedFlights=new Set(),loop=null,universeKey='',renderTimer=null;
- const candles=window.__shortHunterCandleCache||(window.__shortHunterCandleCache=new Map()),liveRows=new Map();
+ let active=false,generation=0,universeAt=0,universe=[],sockets=new Map(),retry=new Map(),socketOpen=0,messageCount=0,reconnects=0,lastMessage=0,seeded=new Set(),seedFlights=new Set(),loop=null,universeKey='',renderTimer=null,audioContext=null;
+ const candles=window.__shortHunterCandleCache||(window.__shortHunterCandleCache=new Map()),liveRows=new Map(),highAlarmCandles=new Map();
+ const HIGH_ALARM_RSI=93;
  const stamp=t=>new Date(t).toLocaleTimeString();
  const status=(msg)=>{const el=$('blueRsiStatus');if(el)el.textContent=msg;};
  const save=()=>{try{localStorage.setItem(STORE,JSON.stringify({thresholds:Object.fromEntries(TFS.map(tf=>[tf,$('blueRsi'+tf+'Threshold').value])),mode:$('blueRsiCandleMode').value}));}catch(e){}};
  const load=()=>{try{const x=JSON.parse(localStorage.getItem(STORE)||'{}');for(const tf of TFS)if(x.thresholds&&x.thresholds[tf]!==undefined)$('blueRsi'+tf+'Threshold').value=String(x.thresholds[tf]);if(x.mode)$('blueRsiCandleMode').value=x.mode==='live'?'live':'closed';}catch(e){}};
- function rsi(symbol,tf){
+ function rsi(symbol,tf,forceLive=false){
   const key=symbol+'|'+tf,rows=(candles.get(key)||[]).slice().sort((a,b)=>a[0]-b[0]);
-  const useLive=$('blueRsiCandleMode').value==='live',live=liveRows.get(key);
+  const useLive=forceLive||$('blueRsiCandleMode').value==='live',live=liveRows.get(key);
   if(useLive&&live){const i=rows.findIndex(x=>x[0]===live[0]);if(i>=0)rows[i]=live;else rows.push(live);rows.sort((a,b)=>a[0]-b[0]);}
   const valid=useLive?rows:rows.filter(x=>x[6]<Date.now());
   if(valid.length<=PERIOD)return null;
@@ -2640,7 +2641,50 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
   for(let i=PERIOD+1;i<valid.length;i++){const d=valid[i][4]-valid[i-1][4];ag=(ag*(PERIOD-1)+Math.max(0,d))/PERIOD;al=(al*(PERIOD-1)+Math.max(0,-d))/PERIOD;}
   return al===0?100:100-100/(1+ag/al);
  }
+ function armHighAlarmAudio(){
+  try{
+   const AudioCtor=window.AudioContext||window.webkitAudioContext;
+   if(!AudioCtor){$('blueRsiHighAlarmStatus').textContent='RSI > 93 LIVE HIGH ALARM · audio unavailable in this browser';return;}
+   if(!audioContext)audioContext=new AudioCtor();
+   if(audioContext.state==='suspended')audioContext.resume();
+   $('blueRsiHighAlarmStatus').textContent='RSI > 93 LIVE HIGH ALARM · audio armed';
+  }catch(error){$('blueRsiHighAlarmStatus').textContent='RSI > 93 LIVE HIGH ALARM · audio could not start';}
+ }
+ function playHighAlarm(){
+  if(!audioContext)return;
+  const play=()=>{
+   const now=audioContext.currentTime;
+   [880,660,880].forEach((frequency,index)=>{
+    const start=now+index*0.25,osc=audioContext.createOscillator(),gain=audioContext.createGain();
+    osc.type='square';osc.frequency.setValueAtTime(frequency,start);
+    gain.gain.setValueAtTime(0.0001,start);gain.gain.exponentialRampToValueAtTime(0.55,start+0.025);
+    gain.gain.setValueAtTime(0.55,start+0.16);gain.gain.exponentialRampToValueAtTime(0.0001,start+0.22);
+    osc.connect(gain);gain.connect(audioContext.destination);osc.start(start);osc.stop(start+0.23);
+   });
+  };
+  if(audioContext.state==='suspended')audioContext.resume().then(play).catch(()=>{});else play();
+ }
+ function checkHighAlarm(){
+  if(!active)return;
+  const newlyTriggered=[];
+  for(const tf of TFS)for(const coin of universe){
+   const key=coin.symbol+'|'+tf,live=liveRows.get(key);
+   if(!live)continue;
+   const value=rsi(coin.symbol,tf,true);
+   if(!Number.isFinite(value)||value<=HIGH_ALARM_RSI)continue;
+   const candleOpen=Number(live[0]);
+   if(highAlarmCandles.get(key)===candleOpen)continue;
+   highAlarmCandles.set(key,candleOpen);
+   newlyTriggered.push({symbol:coin.symbol,tf,value});
+  }
+  if(newlyTriggered.length){
+   playHighAlarm();
+   const first=newlyTriggered[0],more=newlyTriggered.length>1?' +'+(newlyTriggered.length-1)+' more':'';
+   $('blueRsiHighAlarmStatus').textContent='HIGH ALARM · '+first.symbol+' · '+first.tf+' RSI '+first.value.toFixed(1)+more+' · '+stamp(Date.now());
+  }
+ }
  function render(){
+  checkHighAlarm();
   const rows=[];
   for(const tf of TFS){const threshold=Math.max(0,Math.min(100,Number($('blueRsi'+tf+'Threshold').value)||0));
    for(const coin of universe){const value=rsi(coin.symbol,tf);if(Number.isFinite(value)&&value>threshold)rows.push({symbol:coin.symbol,tf,value,volume:coin.quoteVolume});}
@@ -2691,13 +2735,13 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
   try{await refreshUniverse(false);if(active)await syncFeeds();}catch(e){status('Blue RSI data error · '+String(e.message||e));}
   render();if(active)loop=setTimeout(cycle,30000);
  }
- function start(){if(active)return;active=true;status('Starting independent RSI universe…');cycle();}
+ function start(){if(active)return;armHighAlarmAudio();active=true;status('Starting independent RSI universe…');cycle();}
  for(const tf of TFS)$('blueRsi'+tf+'Threshold').addEventListener('input',()=>{save();render();});
  $('blueRsiCandleMode').addEventListener('change',()=>{save();render();});
  $('blueRsiStart').addEventListener('click',()=>{start();$('blueRsiStart').disabled=true;$('blueRsiStop').disabled=false;});
  $('blueRsiStop').addEventListener('click',()=>{stop();$('blueRsiStart').disabled=false;$('blueRsiStop').disabled=true;});
  $('blueRsiRefresh').addEventListener('click',()=>{if(!active)start();universeAt=0;cycle();});
- $('blueRsiClear').addEventListener('click',()=>{stop();universe=[];universeAt=0;universeKey='';candles.clear();liveRows.clear();seeded.clear();seedFlights.clear();render();$('blueRsiStart').disabled=false;$('blueRsiStop').disabled=true;status('Blue RSI engine cleared');});
+ $('blueRsiClear').addEventListener('click',()=>{stop();universe=[];universeAt=0;universeKey='';candles.clear();liveRows.clear();seeded.clear();seedFlights.clear();highAlarmCandles.clear();render();$('blueRsiStart').disabled=false;$('blueRsiStop').disabled=true;status('Blue RSI engine cleared');$('blueRsiHighAlarmStatus').textContent='RSI > 93 LIVE HIGH ALARM · arms when started';});
  load();render();setInterval(()=>{if(active)render();},1500);
 })();
 </script>
