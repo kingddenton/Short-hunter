@@ -884,7 +884,35 @@ function bootstrapFullMarketMonitor(symbols){
  monitorSeedQueueRunning=true;
  (async()=>{let index=0;const workers=Array.from({length:6},async()=>{while(index<pending.length&&running&&generation===monitorSeedGeneration&&!rateLimited){const item=pending[index++];await seedFullMarketMonitorPair(item.symbol,item.tf,generation);}});await Promise.all(workers);monitorSeedQueueRunning=false;drawRSIMonitor();renderRsiMacdDashboardAlerts();$('fullMarketMonitorStatus').textContent='Full market: '+symbols.length+' volume-qualified USDT perpetuals · history seeded '+monitorSeeded.size+'/'+(symbols.length*RSI_MONITOR_TFS.length)+' timeframe feeds · live streams '+monitorWsOpen+'/'+monitorWs.size+'.';})();
 }
-window.__shortHunterGetBlueRsiSnapshot=()=>{const values={};const symbols=new Set();for(const tf of RSI_MONITOR_TFS){for(const [key,state] of rsiMonitorStates){if(!key.endsWith('|'+tf)||!state||!Number.isFinite(Number(state.rsi)))continue;const symbol=key.slice(0,-tf.length-1);symbols.add(symbol);values[key]={rsi:Number(state.rsi),time:Number(state.time)||0};}const entries=rsiMonitorAlerts.get(tf);if(entries)for(const [symbol,item] of entries){if(!item||!Number.isFinite(Number(item.rsi)))continue;const key=symbol+'|'+tf;if(!values[key])values[key]={rsi:Number(item.rsi),time:Number(item.alertedAt)||0};symbols.add(symbol);}}return {symbols:[...symbols],values};};
+window.__shortHunterGetBlueRsiSnapshot=()=>{
+ const values={},symbols=new Set();
+ // Prefer the monitor's published RSI state, then fill gaps from candles already
+ // held in the shared in-memory cache. This is read-only and performs no requests.
+ for(const tf of RSI_MONITOR_TFS){
+  for(const [key,state] of rsiMonitorStates){
+   if(!key.endsWith('|'+tf)||!state||!Number.isFinite(Number(state.rsi)))continue;
+   const symbol=key.slice(0,-tf.length-1);symbols.add(symbol);values[key]={rsi:Number(state.rsi),time:Number(state.time)||0};
+  }
+  const entries=rsiMonitorAlerts.get(tf);
+  if(entries)for(const [symbol,item] of entries){
+   if(!item||!Number.isFinite(Number(item.rsi)))continue;
+   const key=symbol+'|'+tf;if(!values[key])values[key]={rsi:Number(item.rsi),time:Number(item.alertedAt)||0};symbols.add(symbol);
+  }
+ }
+ if(candleCache instanceof Map){
+  for(const [key,rows] of candleCache){
+   const split=key.lastIndexOf('|');if(split<1||!Array.isArray(rows))continue;
+   const symbol=key.slice(0,split),tf=key.slice(split+1);if(!['1m','3m','5m','15m'].includes(tf)||values[key])continue;
+   const useLive=(tf==='3m'||tf==='5m'||operationMode==='live');
+   const usable=rows.filter(row=>useLive||Number(row[6])<Date.now());
+   if(usable.length<16)continue;
+   const candles=usable.map(row=>({openTime:Number(row[0]),closeTime:Number(row[6]),h:Number(row[2]),l:Number(row[3]),c:Number(row[4])}));
+   const series=calculateRsiSeries(candles,14),index=series.length-1,rsi=series[index];
+   if(Number.isFinite(rsi)){values[key]={rsi,time:Number(candles[index].closeTime)||Date.now()};symbols.add(symbol);}
+  }
+ }
+ return {symbols:[...symbols],values};
+};
 function cacheKlineEvent(k,fullMarketOnly=false){
  if(!k||!k.s||!k.i)return;const key=k.s+'|'+k.i;
  const row=[Number(k.t),Number(k.o),Number(k.h),Number(k.l),Number(k.c),Number(k.v),Number(k.T),Number(k.q),Number(k.n),Number(k.V),Number(k.Q),Number(k.B||0)];
