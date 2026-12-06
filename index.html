@@ -2690,23 +2690,24 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
  function render(){
   if(!active)return;
   const rows=[];
-  // Read the RSI numbers already rendered in the existing eight RSI monitor boxes.
-  // This is a display-only filter: it does not calculate RSI or request market data.
-  for(const tf of TFS){
+  // Reuse the exact RSI values already published by the shared RSI monitor.
+  // No RSI calculation, candle request, Binance request, or WebSocket is added here.
+  const snapshot=window.__shortHunterGetBlueRsiSnapshot?.();
+  const values=snapshot&&snapshot.values&&typeof snapshot.values==='object'?snapshot.values:{};
+  for(const [key,item] of Object.entries(values)){
+   const split=key.lastIndexOf('|');
+   if(split<=0)continue;
+   const symbol=key.slice(0,split),tf=key.slice(split+1);
+   if(!TFS.includes(tf)||!item)continue;
    const raw=$('purpleRsi'+tf+'Threshold').value,threshold=Number(raw);
-   if(raw.trim()===''||!Number.isFinite(threshold))continue;
-   const source=$('rsiMonitorList_'+tf);
-   if(!source)continue;
-   for(const entry of source.querySelectorAll('.rsi-monitor-row')){
-    const symbol=entry.querySelector('.symbol')?.textContent?.trim();
-    const value=Number(entry.querySelector('.monitor-value')?.textContent?.trim());
-    if(symbol&&Number.isFinite(value)&&value>threshold)rows.push({symbol,tf,value});
-   }
+   const value=Number(item.rsi);
+   if(raw.trim()===''||!Number.isFinite(threshold)||!Number.isFinite(value))continue;
+   if(value>threshold)rows.push({symbol,tf,value});
   }
-  rows.sort((a,b)=>TFS.indexOf(a.tf)-TFS.indexOf(b.tf)||b.value-a.value);
+  rows.sort((a,b)=>TFS.indexOf(a.tf)-TFS.indexOf(b.tf)||b.value-a.value||a.symbol.localeCompare(b.symbol));
   $('blueRsiCount').textContent=String(rows.length);
   $('blueRsiAlerts').innerHTML=rows.length?rows.map(x=>'<div class="oiu-red-macd-row rsi83-alert purple-rsi-alert"><strong>'+x.symbol+'</strong><span class="blue-rsi-tf">'+x.tf+'</span><span class="oiu-red-macd-value">'+x.value.toFixed(1)+'</span></div>').join(''):'<div class="empty">No existing RSI readings exceed the selected thresholds</div>';
-  status('Reading existing RSI monitor boxes · no calculations or additional Binance requests');
+  status('Reading shared RSI monitor values · no calculations or additional Binance requests');
  }
  function queueRender(){if(renderTimer!==null)return;renderTimer=setTimeout(()=>{renderTimer=null;render();},100);}
  for(const tf of TFS)$('purpleRsi'+tf+'Threshold').addEventListener('input',()=>{save();render();});
