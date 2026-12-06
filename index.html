@@ -623,9 +623,9 @@ function renderReversalUniverseDiagnostic(){
  target.textContent=lines.join(String.fromCharCode(10));
 }
 function closeCoreSockets(){for(const ws of coreWs.values()){ws.onclose=null;ws.onerror=null;try{ws.close()}catch(e){}}coreWs.clear();coreWsOpen=0;}
-function stopCoreMarketStream(){coreWsStopped=true;closeCoreSockets();coreWsRetry.clear();}
+function stopCoreMarketStream(){coreWsStopped=true;removeSharedKlineOwner('core');closeCoreSockets();coreWsRetry.clear();}
 function closeFullMarketMonitorSockets(){for(const ws of monitorWs.values()){ws.onclose=null;ws.onerror=null;try{ws.close()}catch(e){}}monitorWs.clear();monitorWsOpen=0;}
-function stopFullMarketMonitorStream(){monitorWsStopped=true;closeFullMarketMonitorSockets();monitorWsRetry.clear();monitorSeedGeneration++;}
+function stopFullMarketMonitorStream(){monitorWsStopped=true;removeSharedKlineOwner('fullMarket');closeFullMarketMonitorSockets();monitorWsRetry.clear();monitorSeedGeneration++;}
 function playMonitorTone(tf,force=false){
  if(!force&&!$('monitorSoundEnabled').checked)return;
  const volume=Math.max(0,Math.min(100,Number($('monitorSoundVolume').value)||0))/100;
@@ -821,11 +821,13 @@ function connectFullMarketMonitorChunk(index,symbols){
  ws.onclose=()=>{if(monitorWs.get(index)!==ws)return;monitorWs.delete(index);if(wasOpen)monitorWsOpen=Math.max(0,monitorWsOpen-1);scheduleMonitoredRender();if(monitorWsStopped||!running)return;const delay=monitorWsRetry.get(index)||1000;monitorWsRetry.set(index,Math.min(delay*2,30000));setTimeout(()=>connectFullMarketMonitorChunk(index,symbols),delay);};
 }
 function updateFullMarketMonitorStream(allSymbols,coreSymbols){
- const coreSet=new Set(coreSymbols),next=[...new Set(allSymbols)].filter(symbol=>!coreSet.has(symbol)).sort(),key=next.join(','),chunkSize=100,total=Math.ceil(next.length/chunkSize);
- if(key===monitorWsSymbolsKey&&monitorWs.size===total&&[...monitorWs.values()].every(ws=>ws.readyState===WebSocket.OPEN||ws.readyState===WebSocket.CONNECTING))return;
- monitorWsSymbolsKey=key;monitorWsStopped=false;closeFullMarketMonitorSockets();monitorWsRetry.clear();
- for(let i=0;i<total;i++)connectFullMarketMonitorChunk(i,next.slice(i*chunkSize,(i+1)*chunkSize));
- $('fullMarketMonitorStatus').textContent='Full market: '+allSymbols.length+' volume-qualified USDT perpetuals · '+next.length+' on dedicated 8-timeframe streams · '+total+' monitor connections.';
+ const coreSet=new Set(coreSymbols),next=[...new Set(allSymbols)].filter(symbol=>!coreSet.has(symbol)).sort(),key=next.join(',');
+ if(key===monitorWsSymbolsKey&&!monitorWsStopped)return;
+ monitorWsSymbolsKey=key;monitorWsStopped=false;monitorWsRetry.clear();
+ const streams=next.flatMap(symbol=>RSI_MONITOR_TFS.map(tf=>symbol.toLowerCase()+'@kline_'+tf));
+ setSharedKlineOwner('fullMarket',streams,k=>cacheKlineEvent(k,true));
+ const stats=sharedKlineStats('fullMarket');monitorWsOpen=stats.open;
+ $('fullMarketMonitorStatus').textContent='Full market: '+allSymbols.length+' volume-qualified USDT perpetuals · '+next.length+' on shared 8-timeframe streams · '+stats.connections+' shared connections.';
 }
 async function seedFullMarketMonitorPair(symbol,tf,generation){
  const key=symbol+'|'+tf;
@@ -899,9 +901,12 @@ function connectCoreChunk(index,symbols){
  ws.onclose=()=>{if(coreWs.get(index)!==ws)return;coreWs.delete(index);if(wasOpen)coreWsOpen=Math.max(0,coreWsOpen-1);scheduleMonitoredRender();if(coreWsStopped||!running)return;const delay=coreWsRetry.get(index)||1000;coreWsRetry.set(index,Math.min(delay*2,30000));setTimeout(()=>connectCoreChunk(index,symbols),delay);};
 }
 function updateCoreMarketStream(symbols){
- const next=[...new Set(symbols)].sort(),key=next.join(','),total=Math.ceil(next.length/40);
- if(key===coreWsSymbolsKey&&coreWs.size===total&&[...coreWs.values()].every(ws=>ws.readyState===WebSocket.OPEN||ws.readyState===WebSocket.CONNECTING))return;
- coreWsSymbolsKey=key;coreWsStopped=false;closeCoreSockets();coreWsRetry.clear();for(let i=0;i<total;i++)connectCoreChunk(i,next.slice(i*40,(i+1)*40));
+ const next=[...new Set(symbols)].sort(),key=next.join(','),intervals=[...new Set([...TFS,...EMA_TFS,...RSI_MONITOR_TFS,$('mainMacdPriceTf')?.value||'1m'])];
+ if(key===coreWsSymbolsKey&&!coreWsStopped)return;
+ coreWsSymbolsKey=key;coreWsStopped=false;coreWsRetry.clear();
+ const streams=next.flatMap(symbol=>intervals.map(tf=>symbol.toLowerCase()+'@kline_'+tf));
+ setSharedKlineOwner('core',streams,k=>cacheKlineEvent(k));
+ coreWsOpen=sharedKlineStats('core').open;scheduleMonitoredRender();
 }
 const performance={restRequests:0,cacheHits:0,cacheMisses:0,activeWorkers:0,peakWorkers:0,history:[],last:null};
 const status=s=>{$('status').textContent=s};
