@@ -494,9 +494,10 @@ let marketChanges=new Map();
 const candleCache=window.__shortHunterCandleCache||(window.__shortHunterCandleCache=new Map());
 const sharedRestCache=window.__shortHunterRestCache||(window.__shortHunterRestCache=new Map());
 const sharedRestFlights=window.__shortHunterRestFlights||(window.__shortHunterRestFlights=new Map());
+const sharedRestMetrics={networkRequests:0,cacheHits:0,coalesced:0};
 function sharedRestTtl(url){
  if(url.includes('/exchangeInfo'))return 30*60*1000;
- if(url.includes('/ticker/24hr')||url.includes('/premiumIndex'))return 3000;
+ if(url.includes('/ticker/24hr')||url.includes('/premiumIndex'))return 5000;
  if(url.includes('/openInterestHist'))return 5*60*1000;
  if(url.includes('/openInterest?'))return 5000;
  if(url.includes('/klines?'))return 15000;
@@ -504,9 +505,10 @@ function sharedRestTtl(url){
 }
 async function sharedBinanceJson(url){
  const now=Date.now(),ttl=sharedRestTtl(url),cached=sharedRestCache.get(url);
- if(cached&&now-cached.time<ttl)return cached.value;
- const pending=sharedRestFlights.get(url);if(pending)return pending;
+ if(cached&&now-cached.time<ttl){sharedRestMetrics.cacheHits++;return cached.value;}
+ const pending=sharedRestFlights.get(url);if(pending){sharedRestMetrics.coalesced++;return pending;}
  const request=(async()=>{
+  sharedRestMetrics.networkRequests++;if(typeof performance!=='undefined'&&performance&&Number.isFinite(performance.restRequests))performance.restRequests++;
   const response=await fetch(url,{cache:'no-store'});
   if(!response.ok){const error=new Error('Binance HTTP '+response.status);error.status=response.status;error.retryAfter=Math.max(1,Number(response.headers.get('Retry-After'))||(response.status===418?120:60));throw error;}
   const value=await response.json();sharedRestCache.set(url,{time:Date.now(),value});return value;
@@ -1289,7 +1291,6 @@ function drawRSIMonitor(){
  }
 }
 async function getJson(url){
- performance.restRequests++;
  try{return await sharedBinanceJson(url);}catch(error){
   if(error.status===418||error.status===429){rateLimited=true;rateLimitUntil=Math.max(rateLimitUntil,Date.now()+(error.retryAfter||60)*1000);}
   throw error;
