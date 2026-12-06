@@ -813,15 +813,6 @@ function drawRSIMonitor(){
   target.innerHTML=visible.length?visible.map(x=>{const alertClass=x.type==='macd'?' rsi-macd-contracted':(x.type==='recovery'?' rsi-recovery-alert':(x.type==='red'?' rsi-red-alert':''));return '<div class="rsi-monitor-row"><span class="symbol'+alertClass+'">'+x.symbol+'</span><span class="monitor-value'+alertClass+'">'+x.rsi.toFixed(1)+'</span></div>';}).join(''):'<div class="empty">No qualifying coins</div>';
  }
 }
-function connectFullMarketMonitorChunk(index,symbols){
- if(monitorWsStopped||!running||!symbols.length)return;
- const streams=symbols.flatMap(symbol=>RSI_MONITOR_TFS.map(tf=>symbol.toLowerCase()+'@kline_'+tf));
- const ws=new WebSocket('wss://fstream.binance.com/market/stream?streams='+streams.join('/'));let wasOpen=false;monitorWs.set(index,ws);
- ws.onopen=()=>{if(monitorWs.get(index)!==ws)return;wasOpen=true;monitorWsOpen++;monitorWsRetry.set(index,1000);scheduleMonitoredRender();};
- ws.onmessage=event=>{if(monitorWs.get(index)!==ws)return;try{const payload=JSON.parse(event.data);if(payload.data&&payload.data.k)cacheKlineEvent(payload.data.k,true)}catch(error){}};
- ws.onerror=()=>{};
- ws.onclose=()=>{if(monitorWs.get(index)!==ws)return;monitorWs.delete(index);if(wasOpen)monitorWsOpen=Math.max(0,monitorWsOpen-1);scheduleMonitoredRender();if(monitorWsStopped||!running)return;const delay=monitorWsRetry.get(index)||1000;monitorWsRetry.set(index,Math.min(delay*2,30000));setTimeout(()=>connectFullMarketMonitorChunk(index,symbols),delay);};
-}
 function updateFullMarketMonitorStream(allSymbols,coreSymbols){
  const coreSet=new Set(coreSymbols),next=[...new Set(allSymbols)].filter(symbol=>!coreSet.has(symbol)).sort(),key=next.join(',');
  if(key===monitorWsSymbolsKey&&!monitorWsStopped)return;
@@ -889,16 +880,6 @@ function cacheKlineEvent(k,fullMarketOnly=false){
   }
   if(k.i==='3m'||k.i==='5m')renderRsiMacdDashboardAlerts();
  }
-}
-function connectCoreChunk(index,symbols){
- if(coreWsStopped||!running)return;const intervals=[...new Set([...TFS,...EMA_TFS,...RSI_MONITOR_TFS])];
- const priceTf=$('mainMacdPriceTf')?.value||'1m';
- const streams=symbols.flatMap(symbol=>[...new Set([...intervals,priceTf])].map(tf=>symbol.toLowerCase()+'@kline_'+tf));
- const ws=new WebSocket('wss://fstream.binance.com/market/stream?streams='+streams.join('/'));let wasOpen=false;coreWs.set(index,ws);
- ws.onopen=()=>{if(coreWs.get(index)!==ws)return;wasOpen=true;coreWsOpen++;coreWsRetry.set(index,1000);status('WebSocket connected · '+coreWsOpen+' stream groups');scheduleMonitoredRender();};
- ws.onmessage=event=>{if(coreWs.get(index)!==ws)return;try{const payload=JSON.parse(event.data);if(payload.data&&payload.data.k)cacheKlineEvent(payload.data.k)}catch(error){}};
- ws.onerror=()=>{};
- ws.onclose=()=>{if(coreWs.get(index)!==ws)return;coreWs.delete(index);if(wasOpen)coreWsOpen=Math.max(0,coreWsOpen-1);scheduleMonitoredRender();if(coreWsStopped||!running)return;const delay=coreWsRetry.get(index)||1000;coreWsRetry.set(index,Math.min(delay*2,30000));setTimeout(()=>connectCoreChunk(index,symbols),delay);};
 }
 function updateCoreMarketStream(symbols){
  const next=[...new Set(symbols)].sort(),key=next.join(','),intervals=[...new Set([...TFS,...EMA_TFS,...RSI_MONITOR_TFS,$('mainMacdPriceTf')?.value||'1m'])];
@@ -2488,38 +2469,6 @@ updateUniverseControls();
   macdSockets.clear();macdSocketOpen=0;
  }
  function stopMacdSockets(){macdGeneration++;removeSharedKlineOwner('oiuMacd');closeMacdSockets();macdRetry.clear();}
- function connectMacdChunk(index,symbols,generation){
-  if(!running||generation!==macdGeneration||!symbols.length)return;
-  const streams=symbols.flatMap(symbol=>[...new Set(['1m',...enabledTFs(),...RED_MACD_TFS])].map(tf=>symbol.toLowerCase()+'@kline_'+tf));
-  if(!streams.length)return;
-  const ws=new WebSocket(WS_BASE+streams.join('/'));let wasOpen=false;
-  macdSockets.set(index,ws);
-  ws.onopen=()=>{if(macdSockets.get(index)!==ws)return;wasOpen=true;macdSocketOpen++;macdRetry.set(index,1000);renderBoxes();};
-  ws.onmessage=event=>{
-   if(macdSockets.get(index)!==ws)return;
-   macdMessageCount++;macdLastMessageAt=Date.now();renderWsDiagnostic();
-   try{
-    const payload=JSON.parse(event.data),k=payload.data&&payload.data.k;
-    if(!k||k.x!==true)return;
-    macdLastClosedCandleAt=Date.now();
-    const key=k.s+'|'+k.i,rows=macdCandles.get(key)||[];
-    const row=[Number(k.t),Number(k.o),Number(k.h),Number(k.l),Number(k.c),Number(k.v),Number(k.T),Number(k.q),Number(k.n),Number(k.V),Number(k.Q),Number(k.B||0)];
-    if(!row.every(Number.isFinite))return;
-    const pos=rows.findIndex(x=>Number(x[0])===row[0]);if(pos>=0)rows[pos]=row;else rows.push(row);
-    rows.sort((a,b)=>Number(a[0])-Number(b[0]));if(rows.length>120)rows.splice(0,rows.length-120);
-    macdCandles.set(key,rows);calculateMacd(key);renderBoxes();
-   }catch(e){}
-  };
-  ws.onerror=()=>{};
-  ws.onclose=()=>{
-   if(macdSockets.get(index)!==ws)return;
-   macdSockets.delete(index);if(wasOpen)macdSocketOpen=Math.max(0,macdSocketOpen-1);renderBoxes();
-   if(!running||generation!==macdGeneration)return;
-   macdReconnectCount++;renderWsDiagnostic();
-   const delay=macdRetry.get(index)||1000;macdRetry.set(index,Math.min(delay*2,30000));
-   setTimeout(()=>connectMacdChunk(index,symbols,generation),delay);
-  };
- }
  function handleMacdKline(k){
   macdMessageCount++;macdLastMessageAt=Date.now();renderWsDiagnostic();
   if(!k||k.x!==true)return;
@@ -2697,15 +2646,6 @@ updateUniverseControls();
   if(!row.slice(0,7).every(Number.isFinite))return;
   liveRows.set(key,row);
   if(k.x){const list=candles.get(key)||[],i=list.findIndex(x=>x[0]===row[0]);if(i>=0)list[i]=row;else list.push(row);list.sort((a,b)=>a[0]-b[0]);if(list.length>120)list.splice(0,list.length-120);candles.set(key,list);liveRows.delete(key);}
- }
- function connectChunk(index,symbols,gen){
-  if(!active||gen!==generation||!symbols.length)return;
-  const streams=symbols.flatMap(symbol=>TFS.map(tf=>symbol.toLowerCase()+'@kline_'+tf));
-  const ws=new WebSocket(WS+streams.join('/'));let opened=false;sockets.set(index,ws);
-  ws.onopen=()=>{if(sockets.get(index)!==ws)return;opened=true;socketOpen++;retry.set(index,1000);queueRender();};
-  ws.onmessage=e=>{if(sockets.get(index)!==ws)return;messageCount++;lastMessage=Date.now();try{const p=JSON.parse(e.data),k=p.data&&p.data.k;if(k)ingest(k);}catch(err){}queueRender();};
-  ws.onerror=()=>{};
-  ws.onclose=()=>{if(sockets.get(index)!==ws)return;sockets.delete(index);if(opened)socketOpen=Math.max(0,socketOpen-1);if(!active||gen!==generation)return;reconnects++;const delay=retry.get(index)||1000;retry.set(index,Math.min(delay*2,30000));setTimeout(()=>connectChunk(index,symbols,gen),delay);queueRender();};
  }
  async function seedOne(symbol,tf,gen){
   const key=symbol+'|'+tf;if(seeded.has(key)||seedFlights.has(key))return;seedFlights.add(key);
