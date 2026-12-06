@@ -1975,7 +1975,7 @@ updateUniverseControls();
   </select>
  </div>
  <div id="oiuRsiTfFilterSection">
-  <div class="status" style="margin-top:8px">Independent RSI(14) range filters for each timeframe (inclusive)</div>
+  <div class="status" id="oiuRsiTfFilterDescription" style="margin-top:8px">Independent RSI(14) range filters for each timeframe (inclusive)</div>
  <div class="oiu-rsi-filters" id="oiuRsiFilters">
   <div class="oiu-rsi-filter"><strong>1m</strong><div class="oiu-rsi-filter-fields"><input id="oiuRsiMin_1m" type="number" min="0" max="100" step="0.1" value="0" aria-label="1m minimum RSI"><span>to</span><input id="oiuRsiMax_1m" type="number" min="0" max="100" step="0.1" value="100" aria-label="1m maximum RSI"></div><label class="oiu-st-confirm"><input id="oiuStConfirm_1m" type="checkbox"> ST</label></div>
   <div class="oiu-rsi-filter"><strong>3m</strong><div class="oiu-rsi-filter-fields"><input id="oiuRsiMin_3m" type="number" min="0" max="100" step="0.1" value="0" aria-label="3m minimum RSI"><span>to</span><input id="oiuRsiMax_3m" type="number" min="0" max="100" step="0.1" value="100" aria-label="3m maximum RSI"></div><label class="oiu-st-confirm"><input id="oiuStConfirm_3m" type="checkbox"> ST</label></div>
@@ -2489,7 +2489,10 @@ updateUniverseControls();
  $('oiuVolumeGateMin').addEventListener('change',()=>{universeAt=0;if(running)scan(true);});
  function syncRsiFilterMode(){
   const colourMode=$('oiuRsiFilterMode').value==='colour';
-  $('oiuRsiTfFilterSection').style.display=colourMode?'none':'';
+  // Keep per-timeframe ST confirmations visible and active in both RSI filter modes.
+  $('oiuRsiTfFilterSection').style.display='';
+  $('oiuRsiTfFilterDescription').style.display=colourMode?'none':'';
+  document.querySelectorAll('#oiuRsiFilters .oiu-rsi-filter-fields').forEach(el=>{el.style.display=colourMode?'none':'';});
   $('oiuRsiColourFilterSection').style.display=colourMode?'':'none';
  }
  $('oiuRsiFilterMode').addEventListener('change',()=>{syncRsiFilterMode();renderBoxes();saveOiuSettings();});
