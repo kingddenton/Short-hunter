@@ -2034,6 +2034,21 @@ updateUniverseControls();
  <div class="note" style="margin:5px 0 8px">These are the exact coins admitted to the eight timeframe RSI panels. They remain monitored even when they do not currently pass a panel’s RSI filters.</div>
  <div style="max-height:420px;overflow:auto"><table class="oiu-universe-table"><thead><tr><th>Coin</th><th>24h USD OI change</th><th>Admission</th></tr></thead><tbody id="oiuMonitorRows"><tr><td colspan="3" class="empty">Start the monitor to build the monitored list.</td></tr></tbody></table></div>
  <section class="panel" id="oiuRejectionDiagnostic" style="margin-top:14px;padding:12px;border-color:#8b5260"><div class="row" style="justify-content:space-between"><h3 style="font-size:15px;margin:0">COIN REJECTION DIAGNOSTIC</h3><span class="status" id="oiuRejectionCount">Waiting for scan</span></div><div class="note">Shows every coin admitted to the RSI monitoring universe against each timeframe. Rejection reasons reflect the active RSI range, same-timeframe price-change gate, optional same-timeframe ST confirmation, optional bullish 15m MACD confirmation, and MACD colour selector. This diagnostic does not change qualification or alert logic. RED MACD MONITOR is separate.</div><div style="max-height:520px;overflow:auto"><table class="oiu-universe-table" style="min-width:1050px"><thead><tr><th>Coin</th><th>TF</th><th>RSI</th><th>MACD</th><th>TF price change</th><th>Status</th><th>Exact rejection reason</th></tr></thead><tbody id="oiuRejectionRows"><tr><td colspan="7" class="empty">Start the monitor to build rejection diagnostics.</td></tr></tbody></table></div></section>
+ <section class="panel" id="oiuAdmissionFunnel" style="margin-top:14px;padding:12px;border-color:#64748b">
+ <div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap"><h3 style="font-size:15px;margin:0">24H PRICE-CHANGE ADMISSION FUNNEL</h3><span class="status" id="oiuFunnelUpdated">Waiting for scan</span></div>
+ <div class="note">Counts follow positive 24h price-change candidates through each admission stage. Existing thresholds and admission rules are unchanged.</div>
+ <div class="perf-grid">
+  <div class="perf-metric"><span>Eligible USDT contracts · ≥$2M 24h quote volume</span><strong id="oiuFunnelEligible">—</strong></div>
+  <div class="perf-metric"><span>24h price change above threshold</span><strong id="oiuFunnelPrice">—</strong></div>
+  <div class="perf-metric"><span>Price candidates passing 5m rolling volume</span><strong id="oiuFunnel5m">—</strong></div>
+  <div class="perf-metric"><span>Price candidates passing 15m rolling volume</span><strong id="oiuFunnel15m">—</strong></div>
+  <div class="perf-metric"><span>Passing both rolling-volume gates</span><strong id="oiuFunnelBoth">—</strong></div>
+  <div class="perf-metric"><span>Admitted via positive 24h price change</span><strong id="oiuFunnelPriceAdmitted">—</strong></div>
+  <div class="perf-metric"><span>Final combined RSI universe</span><strong id="oiuFunnelFinal">—</strong></div>
+  <div class="perf-metric"><span>OI scan errors / unavailable baselines</span><strong id="oiuFunnelOiErrors">—</strong></div>
+ </div>
+ <div class="note" id="oiuFunnelExplanation">The funnel will populate after the next universe refresh.</div>
+</section>
  <section class="panel" style="margin-top:14px;padding:12px;border-color:#386b61"><div class="row" style="justify-content:space-between"><h3 style="font-size:15px;margin:0">POSITIVE 24H PRICE-CHANGE DIAGNOSTIC</h3><span class="status" id="oiuPriceChangeUniverseCount">0 coins</span></div><div class="note">Active USDT perpetual contracts with 24h price change strictly above the editable threshold and at least $2M 24h quote volume. This list shows price-change candidates separately from OI qualification.</div><div style="max-height:260px;overflow:auto"><table class="oiu-universe-table"><thead><tr><th>Coin</th><th>24h price change</th><th>24h quote volume</th></tr></thead><tbody id="oiuPriceChangeUniverseRows"><tr><td colspan="3" class="empty">Start the monitor to build the diagnostic.</td></tr></tbody></table></div></section><div class="row" style="justify-content:space-between;margin-top:18px"><h3 style="font-size:15px;margin:0">QUALIFYING 24H OI UNIVERSE</h3><span class="status" id="oiuUniverseCount">0 coins</span></div>
  <div style="overflow-x:auto"><table class="oiu-universe-table"><thead><tr><th>Coin</th><th>24h OI / price change</th><th>Live USD OI</th><th>Updated</th></tr></thead><tbody id="oiuUniverseRows"><tr><td colspan="4" class="empty">Start the monitor to build the universe.</td></tr></tbody></table></div>
 </section>
@@ -2307,6 +2322,13 @@ updateUniverseControls();
    for(const [sec,quote] of x.buckets){if(sec>=volumeNow-5*60000)total5m+=quote;if(sec>=volumeNow-15*60000)total15m+=quote;}
    return total5m>=volumeGate5mMin&&total15m>=volumeGate15mMin;
   }));
+  const priceCandidates=priceChangeUniverse.map(x=>x.symbol);
+  const priceVolumeStages=priceCandidates.map(symbol=>{
+   const x=volumeCandles.get(symbol);let total5m=0,total15m=0;
+   if(x&&x.seeded)for(const [sec,quote] of x.buckets){if(sec>=volumeNow-5*60000)total5m+=quote;if(sec>=volumeNow-15*60000)total15m+=quote;}
+   return {symbol,pass5m:!!(x&&x.seeded)&&total5m>=volumeGate5mMin,pass15m:!!(x&&x.seeded)&&total15m>=volumeGate15mMin};
+  });
+  const funnelValues={eligible:symbols.length,price:priceCandidates.length,pass5m:priceVolumeStages.filter(x=>x.pass5m).length,pass15m:priceVolumeStages.filter(x=>x.pass15m).length,both:priceVolumeStages.filter(x=>x.pass5m&&x.pass15m).length,admitted:$('oiuPriceChangeUniverseEnabled').checked?priceVolumeStages.filter(x=>x.pass5m&&x.pass15m).length:0,final:0,errors};
   const oiBySymbol=new Map(oiQualified.map(x=>[x.symbol,x]));
   const oiVolumeQualified=oiQualified.filter(x=>volumeQualified.has(x.symbol));
   const priceBySymbol=new Map(priceChangeUniverse.map(x=>[x.symbol,x]));
@@ -2314,6 +2336,12 @@ updateUniverseControls();
   universe=[...new Map([...oiVolumeQualified,...priceVolumeQualified].map(x=>[x.symbol,x])).values()];
   volumeUniverse=volumeDiagSymbols.filter(symbol=>volumeQualified.has(symbol)).map(symbol=>oiBySymbol.get(symbol)||{symbol,change:0,liveValue:0,updated:Date.now(),...(priceBySymbol.has(symbol)?{priceChange:priceBySymbol.get(symbol).change,admission:'24H price change + rolling volume'}:{})});
   updateFeatureUniverses();universeAt=Date.now();renderVolumeDiagnostic();renderUniverse();
+  funnelValues.final=universe.length;
+  const funnelMap={oiuFunnelEligible:funnelValues.eligible,oiuFunnelPrice:funnelValues.price,oiuFunnel5m:funnelValues.pass5m,oiuFunnel15m:funnelValues.pass15m,oiuFunnelBoth:funnelValues.both,oiuFunnelPriceAdmitted:funnelValues.admitted,oiuFunnelFinal:funnelValues.final,oiuFunnelOiErrors:funnelValues.errors};
+  for(const [id,value] of Object.entries(funnelMap)){const el=$(id);if(el)el.textContent=String(value);}
+  const funnelTime=$('oiuFunnelUpdated');if(funnelTime)funnelTime.textContent='Updated '+stamp(Date.now());
+  const funnelNote=$('oiuFunnelExplanation');if(funnelNote)funnelNote.textContent='Price candidates are checked against both rolling-volume gates. Price-change admission is zero when its checkbox is OFF. Final RSI universe also includes qualifying 24h OI + volume coins.';
+
   $('oiuStatus').textContent='Universe updated · '+universe.length+' admitted · '+oiVolumeQualified.length+' OI + volume · '+priceVolumeQualified.length+' price-change + volume · '+symbols.length+' eligible USDT contracts · '+errors+' OI errors · '+stamp(Date.now());
  }
  function ema(values,period){const k=2/(period+1),out=[];let v=values[0];for(let i=0;i<values.length;i++){v=i===0?values[i]:values[i]*k+v*(1-k);out.push(v);}return out;}
