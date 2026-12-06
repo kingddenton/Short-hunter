@@ -829,10 +829,10 @@ async function seedFullMarketMonitorPair(symbol,tf,generation){
  if(monitorSeeded.has(key)||monitorSeedInFlight.has(key))return;
  monitorSeedInFlight.add(key);
  try{
-  const existing=candleCache.get(key);
-  const rows=existing&&existing.length>=36?existing:await sharedBinanceJson(BASE+'/fapi/v1/klines?symbol='+symbol+'&interval='+tf+'&limit=60');
+  const existing=candleCache.get(key)||[],existingClosed=existing.filter(row=>Number(row[6])<Date.now());
+  const rows=existingClosed.length>=36?existing:await sharedBinanceJson(BASE+'/fapi/v1/klines?symbol='+symbol+'&interval='+tf+'&limit=60');
   if(!running||generation!==monitorSeedGeneration||!Array.isArray(rows)||rows.length<36)return;
-  if(!existing||existing.length<36)candleCache.set(key,rows.slice(-120));
+  if(existingClosed.length<36){const merged=new Map(rows.map(row=>[Number(row[0]),row]));for(const row of existing)merged.set(Number(row[0]),row);candleCache.set(key,[...merged.values()].sort((a,b)=>Number(a[0])-Number(b[0])).slice(-120));}
   const closedRows=(candleCache.get(key)||[]).filter(row=>Number(row[6])<Date.now());
   if(closedRows.length<36)return;
   const candles=closedRows.map(row=>({openTime:Number(row[0]),closeTime:Number(row[6]),h:Number(row[2]),l:Number(row[3]),c:Number(row[4])}));
@@ -2649,7 +2649,7 @@ updateUniverseControls();
  }
  async function seedOne(symbol,tf,gen){
   const key=symbol+'|'+tf;if(seeded.has(key)||seedFlights.has(key))return;seedFlights.add(key);
-  try{const data=await sharedBinanceJson(BASE+'/fapi/v1/klines?symbol='+encodeURIComponent(symbol)+'&interval='+tf+'&limit=100');if(gen!==generation)return;const closed=data.filter(x=>Number(x[6])<Date.now());if(closed.length<PERIOD+1)throw Error('Insufficient history');const merged=new Map(closed.map(x=>[Number(x[0]),x]));for(const x of candles.get(key)||[])merged.set(x[0],x);const all=[...merged.values()].sort((a,b)=>Number(a[0])-Number(b[0])).slice(-120);candles.set(key,all);seeded.add(key);
+  try{const existing=candles.get(key)||[],existingClosed=existing.filter(x=>Number(x[6])<Date.now()),data=existingClosed.length>=PERIOD+1?existing:await sharedBinanceJson(BASE+'/fapi/v1/klines?symbol='+encodeURIComponent(symbol)+'&interval='+tf+'&limit=100');if(gen!==generation)return;const closed=data.filter(x=>Number(x[6])<Date.now());if(closed.length<PERIOD+1)throw Error('Insufficient history');const merged=new Map(closed.map(x=>[Number(x[0]),x]));for(const x of candles.get(key)||[])merged.set(x[0],x);const all=[...merged.values()].sort((a,b)=>Number(a[0])-Number(b[0])).slice(-120);candles.set(key,all);seeded.add(key);
   }catch(e){}finally{seedFlights.delete(key);queueRender();}
  }
  async function syncFeeds(){
