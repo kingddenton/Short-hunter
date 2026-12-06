@@ -511,7 +511,7 @@ async function sharedBinanceJson(url){
   sharedRestMetrics.networkRequests++;if(typeof performance!=='undefined'&&performance&&Number.isFinite(performance.restRequests))performance.restRequests++;
   const response=await fetch(url,{cache:'no-store'});
   if(!response.ok){const error=new Error('Binance HTTP '+response.status);error.status=response.status;error.retryAfter=Math.max(1,Number(response.headers.get('Retry-After'))||(response.status===418?120:60));throw error;}
-  const value=await response.json();sharedRestCache.set(url,{time:Date.now(),value});return value;
+  const value=await response.json();sharedRestCache.set(url,{time:Date.now(),value});if(sharedRestCache.size>3000){for(const [key,item] of sharedRestCache){if(Date.now()-item.time>sharedRestTtl(key))sharedRestCache.delete(key);if(sharedRestCache.size<=2500)break;}}return value;
  })();
  sharedRestFlights.set(url,request);
  try{return await request;}finally{if(sharedRestFlights.get(url)===request)sharedRestFlights.delete(url);}
@@ -910,7 +910,7 @@ function renderMonitoredCoins(){
  $('monitoredCount').textContent=String(monitoredUniverse.length);
  $('monitoredFullUniverse').textContent=String(exchangeUniverseCount);
  $('monitoredEligible').textContent=String(eligibleUniverseCount);
- const coreStats=sharedKlineStats('core');coreWsOpen=coreStats.open;$('monitoredSockets').textContent=coreStats.open+' / '+coreStats.connections;
+ const coreStats=sharedKlineStats('core'),coreOpen=coreStats.streams?coreStats.open:0,coreConnections=coreStats.streams?coreStats.connections:0;coreWsOpen=coreOpen;$('monitoredSockets').textContent=coreOpen+' / '+coreConnections;
  $('monitoredFresh').textContent=String(freshCoins);
  $('monitoredStatus').textContent=running?'Scanner running · '+(coreWsStopped?'WebSocket stream stopped': 'WebSocket stream '+(coreWsOpen?'connected':'connecting'))+' · '+intervals.join(', ')+' candle intervals per coin.':'Scanner stopped · last selected universe retained for inspection.';
  $('monitoredCoinRows').innerHTML=rows||'<tr><td colspan="6">No coins selected by the current universe rules.</td></tr>';
@@ -2147,7 +2147,7 @@ updateUniverseControls();
  const mapLimit=async(items,limit,fn)=>{let i=0;await Promise.all(Array.from({length:Math.min(limit,items.length)},async()=>{while(i<items.length){const item=items[i++];await fn(item);}}));};
  function renderWsDiagnostic(){
   const state=$('oiuWsState');
-  const sharedStats=sharedKlineStats('oiuMacd'),open=sharedStats.open,total=sharedStats.connections;macdSocketOpen=open;macdPlannedConnections=total;
+  const sharedStats=sharedKlineStats('oiuMacd'),open=sharedStats.streams?sharedStats.open:0,total=sharedStats.streams?sharedStats.connections:0;macdSocketOpen=open;macdPlannedConnections=total;
   let label='STOPPED',color='#ffc078';
   if(running){
    if(total>0&&open===total){label='CONNECTED · LIVE';color='var(--green)';}
@@ -2626,7 +2626,7 @@ updateUniverseControls();
   rows.sort((a,b)=>b.value-a.value);
   $('blueRsiCount').textContent=String(rows.length);
   $('blueRsiAlerts').innerHTML=rows.length?rows.map(x=>'<div class="oiu-red-macd-row rsi83-alert"><strong>'+x.symbol+'</strong><span class="oiu-red-macd-value">'+x.tf+' RSI '+x.value.toFixed(1)+'</span></div>').join(''):'<div class="empty">No coins currently exceed their RSI thresholds</div>';
-  const sharedStats=sharedKlineStats('blueRsi');socketOpen=sharedStats.open;if(active)status(universe.length+' eligible USDT perpetuals · $2M+ 24h quote volume · '+sharedStats.open+'/'+sharedStats.connections+' shared connections · '+seeded.size+' candle sets seeded · '+messageCount.toLocaleString()+' updates · '+sharedStats.reconnects+' reconnects · '+(lastMessage?stamp(lastMessage):'waiting for data'));
+  const sharedStats=sharedKlineStats('blueRsi'),blueOpen=sharedStats.streams?sharedStats.open:0,blueConnections=sharedStats.streams?sharedStats.connections:0;socketOpen=blueOpen;if(active)status(universe.length+' eligible USDT perpetuals · $2M+ 24h quote volume · '+blueOpen+'/'+blueConnections+' shared connections · '+seeded.size+' candle sets seeded · '+messageCount.toLocaleString()+' updates · '+sharedStats.reconnects+' reconnects · '+(lastMessage?stamp(lastMessage):'waiting for data'));
  }
  function queueRender(){if(renderTimer!==null)return;renderTimer=setTimeout(()=>{renderTimer=null;render();},750);
  }
