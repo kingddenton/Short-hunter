@@ -2391,6 +2391,8 @@ updateUniverseControls();
  }
  async function seedMacdPair(symbol,tf,generation){
   const key=symbol+'|'+tf,flightKey=generation+'|'+key;if(macdSeeded.has(key)||macdSeedInFlight.has(flightKey))return;
+  const cachedClosed=(macdCandles.get(key)||[]).filter(x=>Number(x[6])<Date.now());
+  if(cachedClosed.length>=35){calculateMacd(key);macdSeeded.add(key);return;}
   macdSeedInFlight.add(flightKey);renderWsDiagnostic();
   try{
    const response=await fetch(BASE+'/fapi/v1/klines?symbol='+encodeURIComponent(symbol)+'&interval='+tf+'&limit=100',{cache:'no-store'});
@@ -2479,7 +2481,7 @@ updateUniverseControls();
  $('oiuStart').onclick=()=>{if(running)return;running=true;$('oiuStart').disabled=true;$('oiuStop').disabled=false;scan(true).finally(()=>{if(running)timer=setTimeout(schedule,Math.max(30000,Number($('oiuRefresh').value)||30000));});};
  $('oiuStop').onclick=()=>{running=false;if(timer)clearTimeout(timer);timer=null;stopVolumeFeeds();stopMacdSockets();$('oiuStart').disabled=false;$('oiuStop').disabled=true;$('oiuStatus').textContent='Stopped · universe and box contents retained';macdPlannedConnections=0;renderBoxes();};
  $('oiuScanNow').onclick=()=>scan(true);
- $('oiuClear').onclick=()=>{universe=[];universeAt=0;stopVolumeFeeds();stopMacdSockets();macdSymbolsKey='';macdReadings.clear();macdCandles.clear();macdSeeded.clear();macdSubscribedCoins=0;macdSubscribedTfCount=0;macdPlannedConnections=0;renderUniverse();$('oiuStatus').textContent='Boxes cleared · scan to rebuild the 24h OI universe';};
+ $('oiuClear').onclick=()=>{universe=[];universeAt=0;stopVolumeFeeds();stopMacdSockets();macdSymbolsKey='';macdReadings.clear();macdSeeded.clear();macdSubscribedCoins=0;macdSubscribedTfCount=0;macdPlannedConnections=0;renderUniverse();$('oiuStatus').textContent='Boxes cleared · scan to rebuild the 24h OI universe';};
  document.querySelectorAll('#oiuTfSelectors input').forEach(el=>el.addEventListener('change',()=>{macdSymbolsKey='';if(running)syncMacdFeeds();else renderBoxes();}));
  $('oiuThreshold').addEventListener('change',()=>{universeAt=0;if(running)scan(true);});
  $('oiuPriceChangeUniverseEnabled').addEventListener('change',()=>{saveOiuSettings();universeAt=0;if(running)scan(true);});
@@ -2651,7 +2653,7 @@ updateUniverseControls();
  $('blueRsiStart').addEventListener('click',()=>{start();$('blueRsiStart').disabled=true;$('blueRsiStop').disabled=false;});
  $('blueRsiStop').addEventListener('click',()=>{stop();$('blueRsiStart').disabled=false;$('blueRsiStop').disabled=true;});
  $('blueRsiRefresh').addEventListener('click',()=>{if(!active)start();universeAt=0;cycle();});
- $('blueRsiClear').addEventListener('click',()=>{stop();universe=[];universeAt=0;universeKey='';candles.clear();liveRows.clear();seeded.clear();seedFlights.clear();render();$('blueRsiStart').disabled=false;$('blueRsiStop').disabled=true;status('Blue RSI engine cleared');});
+ $('blueRsiClear').addEventListener('click',()=>{stop();universe=[];universeAt=0;universeKey='';liveRows.clear();seeded.clear();seedFlights.clear();render();$('blueRsiStart').disabled=false;$('blueRsiStop').disabled=true;status('Blue RSI engine cleared');});
  load();render();setInterval(()=>{if(active)render();},1500);
 })();
 </script>
