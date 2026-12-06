@@ -875,7 +875,7 @@ function bootstrapFullMarketMonitor(symbols){
  monitorSeedQueueRunning=true;
  (async()=>{let index=0;const workers=Array.from({length:6},async()=>{while(index<pending.length&&running&&generation===monitorSeedGeneration&&!rateLimited){const item=pending[index++];await seedFullMarketMonitorPair(item.symbol,item.tf,generation);}});await Promise.all(workers);monitorSeedQueueRunning=false;drawRSIMonitor();renderRsiMacdDashboardAlerts();$('fullMarketMonitorStatus').textContent='Full market: '+symbols.length+' volume-qualified USDT perpetuals · history seeded '+monitorSeeded.size+'/'+(symbols.length*RSI_MONITOR_TFS.length)+' timeframe feeds · live streams '+monitorWsOpen+'/'+monitorWs.size+'.';})();
 }
-window.__shortHunterGetRsiMonitorSymbols=()=>{const seededSymbols=new Set([...monitorSeeded].map(key=>key.split('|')[0]));return [...seededSymbols].filter(symbol=>RSI_MONITOR_TFS.every(tf=>monitorSeeded.has(symbol+'|'+tf)));};
+window.__shortHunterGetRsiMonitorSymbols=()=>{const requiredBlueTfs=['1m','3m','5m'];const seededSymbols=new Set([...monitorSeeded].map(key=>key.split('|')[0]));return [...seededSymbols].filter(symbol=>requiredBlueTfs.every(tf=>monitorSeeded.has(symbol+'|'+tf)));};
 function cacheKlineEvent(k,fullMarketOnly=false){
  if(!k||!k.s||!k.i)return;const key=k.s+'|'+k.i;
  const row=[Number(k.t),Number(k.o),Number(k.h),Number(k.l),Number(k.c),Number(k.v),Number(k.T),Number(k.q),Number(k.n),Number(k.V),Number(k.Q),Number(k.B||0)];
