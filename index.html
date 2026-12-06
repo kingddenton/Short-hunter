@@ -1672,12 +1672,15 @@ async function scan(){
     const bullRsiSeries=bullRsiConfig.enabled&&bullRsiConfig.valid?calculateRsiSeries(candles,bullRsiConfig.period):null;
     const bearRsiSeries=bearRsiConfig.enabled&&bearRsiConfig.valid?calculateRsiSeries(candles,bearRsiConfig.period):null;
     const displayRsiSeries=calculateRsiSeries(candles,14);
-    if(tf==='3m'||tf==='5m'){
-     const completedMonitorCandles=scanMode==='live'?candles.slice(0,-1):candles;
-     updateMacdFlipMonitor(symbol,tf,completedMonitorCandles);
-     const monitorSeries=calculateRsiSeries(candles,14);
-     const monitorIndex=scanMode==='live'?monitorSeries.length-2:monitorSeries.length-1;
-     const monitorValue=monitorSeries[monitorIndex];
+    // Publish the RSI already calculated for this scan into the shared RSI state
+    // consumed by the threshold alert. No second calculation or market request.
+    if(tf==='1m'||tf==='3m'||tf==='5m'){
+     if(tf==='3m'||tf==='5m'){
+      const completedMonitorCandles=scanMode==='live'?candles.slice(0,-1):candles;
+      updateMacdFlipMonitor(symbol,tf,completedMonitorCandles);
+     }
+     const monitorIndex=scanMode==='live'&&(tf==='3m'||tf==='5m')?Math.max(0,displayRsiSeries.length-2):displayRsiSeries.length-1;
+     const monitorValue=displayRsiSeries[monitorIndex];
      if(Number.isFinite(monitorValue))rsiMonitorStates.set(symbol+'|'+tf,{symbol,tf,rsi:monitorValue,time:candles[monitorIndex].closeTime});
     }
     scanStats[tf].checked++;
