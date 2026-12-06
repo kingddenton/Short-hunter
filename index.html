@@ -1787,11 +1787,13 @@ function start(){
  if(running)return;
  if(Date.now()<rateLimitUntil){status('Binance cooldown active · wait '+Math.ceil((rateLimitUntil-Date.now())/1000)+'s before restarting');return}
  running=true;
+ if(window.__shortHunterBlueRsi)window.__shortHunterBlueRsi.start();
  $('startBtn').disabled=true;$('stopBtn').disabled=false;
  scanLoop();
 }
 function stop(){
  running=false;
+ if(window.__shortHunterBlueRsi)window.__shortHunterBlueRsi.stop();
  stopLiveOIPoller();
  stopCoreMarketStream();
  stopFullMarketMonitorStream();
@@ -2093,7 +2095,7 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
   </div>
   <div class="oiu-red-macd-controls">
    <label class="note">Blue candle mode <select id="blueRsiCandleMode" style="margin-left:4px;background:#0b1020;color:var(--text);border:1px solid var(--line);border-radius:5px;padding:4px"><option value="closed">Closed</option><option value="live">Live</option></select></label>
-   <button id="blueRsiStart" type="button" class="small-btn">Start Blue RSI</button><button id="blueRsiStop" type="button" class="small-btn" disabled>Stop</button><button id="blueRsiRefresh" type="button" class="small-btn">Refresh</button><button id="blueRsiClear" type="button" class="small-btn">Clear</button>
+   <span class="note">Blue RSI follows the main scanner</span><button id="blueRsiRefresh" type="button" class="small-btn">Refresh</button><button id="blueRsiClear" type="button" class="small-btn">Clear</button>
    <span class="note" id="blueRsiStatus">Independent engine · stopped</span><span class="note" id="blueRsiHighAlarmStatus">RSI &gt; 93 LIVE HIGH ALARM · arms when started</span>
   </div>
   <div class="oiu-red-macd-panels">
@@ -2738,10 +2740,9 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
  function start(){if(active)return;armHighAlarmAudio();active=true;status('Starting independent RSI universe…');cycle();}
  for(const tf of TFS)$('blueRsi'+tf+'Threshold').addEventListener('input',()=>{save();render();});
  $('blueRsiCandleMode').addEventListener('change',()=>{save();render();});
- $('blueRsiStart').addEventListener('click',()=>{start();$('blueRsiStart').disabled=true;$('blueRsiStop').disabled=false;});
- $('blueRsiStop').addEventListener('click',()=>{stop();$('blueRsiStart').disabled=false;$('blueRsiStop').disabled=true;});
- $('blueRsiRefresh').addEventListener('click',()=>{if(!active)start();universeAt=0;cycle();});
- $('blueRsiClear').addEventListener('click',()=>{stop();universe=[];universeAt=0;universeKey='';candles.clear();liveRows.clear();seeded.clear();seedFlights.clear();highAlarmCandles.clear();render();$('blueRsiStart').disabled=false;$('blueRsiStop').disabled=true;status('Blue RSI engine cleared');$('blueRsiHighAlarmStatus').textContent='RSI > 93 LIVE HIGH ALARM · arms when started';});
+ window.__shortHunterBlueRsi={start,stop,isActive:()=>active,refresh:()=>{if(active){universeAt=0;cycle();}},clear:()=>{const wasActive=active;stop();universe=[];universeAt=0;universeKey='';candles.clear();liveRows.clear();seeded.clear();seedFlights.clear();highAlarmCandles.clear();render();status('Blue RSI engine cleared');$('blueRsiHighAlarmStatus').textContent='RSI > 93 LIVE HIGH ALARM · arms when main scanner starts';if(wasActive)start();}};
+ $('blueRsiRefresh').addEventListener('click',()=>{if(active){universeAt=0;cycle();}else status('Start the main scanner to refresh Blue RSI data');});
+ $('blueRsiClear').addEventListener('click',()=>window.__shortHunterBlueRsi.clear());
  load();render();setInterval(()=>{if(active)render();},1500);
 })();
 </script>
