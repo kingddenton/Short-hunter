@@ -134,11 +134,11 @@ body .alert-entry > .alert-change.change-neutral{
 #coinSearchInput{margin-left:auto;width:min(340px,42vw);min-width:180px;background:#0b1020;color:var(--text);border:1px solid #3b5278;border-radius:8px;padding:10px 12px;font:inherit;outline:none}#coinSearchInput:focus{border-color:#5795ed;box-shadow:0 0 0 2px #245cba55}[data-coin-search-hidden="true"]{display:none!important}@media(max-width:560px){.app-tabs{flex-wrap:wrap}.app-tabs #coinSearchInput{order:3;width:100%;max-width:none;margin:2px 0 0}.app-tabs #coinSearchCount{margin-left:auto}}
 .blue-rsi-threshold-panel{border:1px solid #315f99;background:rgba(45,130,255,.07);border-radius:8px;padding:9px 10px;margin:8px 0}
 .blue-rsi-threshold-panel h3{margin:0 0 8px;color:#8fc2ff;font-size:12px;letter-spacing:.04em}
-.blue-rsi-thresholds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.blue-rsi-thresholds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .blue-rsi-threshold{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;color:var(--muted);font-size:12px}
 .blue-rsi-threshold label{white-space:nowrap}
 .blue-rsi-threshold input{width:68px;min-width:0;box-sizing:border-box;background:#0b1020;color:var(--text);border:1px solid #426b9d;border-radius:5px;padding:6px;font-size:13px}
-@media(max-width:700px){.blue-rsi-thresholds{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.blue-rsi-threshold{justify-content:space-between}.blue-rsi-threshold input{width:72px}}
+@media(max-width:700px){.blue-rsi-thresholds{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.blue-rsi-threshold{justify-content:space-between}.blue-rsi-threshold input{width:64px}}
 </style>
 </head>
 <body>
@@ -2103,13 +2103,8 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
     <div class="blue-rsi-threshold"><label for="blueRsi1mThreshold">1m RSI &gt;</label><input id="blueRsi1mThreshold" type="number" min="0" max="100" step="0.1" value="90"></div>
     <div class="blue-rsi-threshold"><label for="blueRsi3mThreshold">3m RSI &gt;</label><input id="blueRsi3mThreshold" type="number" min="0" max="100" step="0.1" value="83"></div>
     <div class="blue-rsi-threshold"><label for="blueRsi5mThreshold">5m RSI &gt;</label><input id="blueRsi5mThreshold" type="number" min="0" max="100" step="0.1" value="83"></div>
-    <div class="blue-rsi-threshold"><label for="blueRsi15mThreshold">15m RSI &gt;</label><input id="blueRsi15mThreshold" type="number" min="0" max="100" step="0.1" value="90"></div>
-    <div class="blue-rsi-threshold"><label for="blueRsi30mThreshold">30m RSI &gt;</label><input id="blueRsi30mThreshold" type="number" min="0" max="100" step="0.1" value="90"></div>
-    <div class="blue-rsi-threshold"><label for="blueRsi1hThreshold">1h RSI &gt;</label><input id="blueRsi1hThreshold" type="number" min="0" max="100" step="0.1" value="90"></div>
-    <div class="blue-rsi-threshold"><label for="blueRsi2hThreshold">2h RSI &gt;</label><input id="blueRsi2hThreshold" type="number" min="0" max="100" step="0.1" value="90"></div>
-    <div class="blue-rsi-threshold"><label for="blueRsi4hThreshold">4h RSI &gt;</label><input id="blueRsi4hThreshold" type="number" min="0" max="100" step="0.1" value="90"></div>
    </div>
-   <div class="note">Each timeframe has its own editable threshold. Blue Alert uses the existing RSI values; no extra Binance requests.</div>
+   <div class="note">Blue Alert monitors only 1m, 3m and 5m RSI. Each threshold is independently editable.</div>
   </div>
   <div class="oiu-red-macd-controls">
    <span class="note">Shared RSI data · no extra Binance requests</span><button id="blueRsiRefresh" type="button" class="small-btn">Refresh</button><button id="blueRsiClear" type="button" class="small-btn">Clear</button>
@@ -2669,7 +2664,7 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
 (()=>{
  // Blue RSI consumes the existing Short Hunter candle cache read-only.
  // It owns alert qualification and presentation, but creates no market-data feeds or REST requests.
- const $=id=>document.getElementById(id),TFS=['1m','3m','5m','15m','30m','1h','2h','4h'],STORE='shortHunterBlueRsiIndependent_v1';
+ const $=id=>document.getElementById(id),TFS=['1m','3m','5m'],STORE='shortHunterBlueRsiIndependent_v1';
  const candleCache=window.__shortHunterCandleCache;let active=false,universe=[],renderTimer=null,lastCacheCheck=0,rsiSnapshot={symbols:[],values:{}};
  const alertRecords=new Map(),expiredWhileQualified=new Set(),highAlarmCandles=new Map();
  const alertRetentionMs=5*60*1000;
