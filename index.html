@@ -2650,7 +2650,7 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
  // Blue RSI consumes the existing Short Hunter candle cache read-only.
  // It owns alert qualification and presentation, but creates no market-data feeds or REST requests.
  const $=id=>document.getElementById(id),TFS=['1m','3m','5m'],PERIOD=14,STORE='shortHunterBlueRsiIndependent_v1';
- let active=false,universe=[],audioContext=null,renderTimer=null,lastCacheCheck=0,rsiSnapshot={symbols:[],values:{}};
+ const candleCache=window.__shortHunterCandleCache;let active=false,universe=[],audioContext=null,renderTimer=null,lastCacheCheck=0,rsiSnapshot={symbols:[],values:{}};
  const highAlarmCandles=new Map(),alertRecords=new Map(),expiredWhileQualified=new Set();
  const alertRetentionMs=5*60*1000,HIGH_ALARM_RSI=93;
  let lastQualifyingKeys=new Set();
@@ -2663,11 +2663,9 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
   universe=(rsiSnapshot.symbols||[]).slice().sort();
   lastCacheCheck=Date.now();
  }
- function rsi(symbol,tf){
-  const item=rsiSnapshot.values&&rsiSnapshot.values[symbol+'|'+tf];
-  return item&&Number.isFinite(item.rsi)?item.rsi:null;
- }
- function rolling15mQuoteVolume(symbol){return null;}
+ function cacheRows(symbol,tf){if(!(candleCache instanceof Map))return [];const rows=candleCache.get(symbol+'|'+tf);return Array.isArray(rows)?rows.slice().sort((a,b)=>Number(a[0])-Number(b[0])):[];}
+ function rsi(symbol,tf){const item=rsiSnapshot.values&&rsiSnapshot.values[symbol+'|'+tf];return item&&Number.isFinite(item.rsi)?item.rsi:null;}
+ function rolling15mQuoteVolume(symbol){const rows=cacheRows(symbol,'3m').filter(x=>Number(x[6])<Date.now()).slice(-5);if(rows.length<5)return null;return rows.reduce((sum,x)=>sum+(Number(x[7])||0),0);}
  function armHighAlarmAudio(){
   try{const AudioCtor=window.AudioContext||window.webkitAudioContext;if(!AudioCtor){$('blueRsiHighAlarmStatus').textContent='RSI > 93 LIVE HIGH ALARM · audio unavailable in this browser';return;}if(!audioContext)audioContext=new AudioCtor();if(audioContext.state==='suspended')audioContext.resume();$('blueRsiHighAlarmStatus').textContent='RSI > 93 LIVE HIGH ALARM · audio armed';}
   catch(e){$('blueRsiHighAlarmStatus').textContent='RSI > 93 LIVE HIGH ALARM · audio could not start';}
@@ -2678,7 +2676,7 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
  }
  function checkHighAlarm(){
   if(!active)return;const newly=[];
-  for(const tf of TFS)for(const symbol of universe){const rows=cacheRows(symbol,tf),live=rows[rows.length-1];const value=rsi(symbol,tf);if(!Number.isFinite(value)||value<=HIGH_ALARM_RSI)continue;const open=Number(live[0]),key=symbol+'|'+tf;if(highAlarmCandles.get(key)===open)continue;highAlarmCandles.set(key,open);newly.push({symbol,tf,value});}
+  for(const tf of TFS)for(const symbol of universe){const rows=cacheRows(symbol,tf),live=rows[rows.length-1];if(!live)continue;const value=rsi(symbol,tf);if(!Number.isFinite(value)||value<=HIGH_ALARM_RSI)continue;const open=Number(live[0]),key=symbol+'|'+tf;if(highAlarmCandles.get(key)===open)continue;highAlarmCandles.set(key,open);newly.push({symbol,tf,value});}
   if(newly.length){playHighAlarm();const first=newly[0],more=newly.length>1?' +'+(newly.length-1)+' more':'';$('blueRsiHighAlarmStatus').textContent='HIGH ALARM · '+first.symbol+' · '+first.tf+' RSI '+first.value.toFixed(1)+more+' · '+stamp(Date.now());}
  }
  function render(){
