@@ -357,6 +357,21 @@ body .alert-entry > .alert-change.change-neutral{
   <div class="perf-metric"><span>Candle cache hits / misses</span><strong id="perfCache">—</strong></div>
   <div class="perf-metric"><span>Peak active workers</span><strong id="perfWorkers">—</strong></div>
  </div>
+ <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border)">
+  <div style="font-weight:750;margin-bottom:7px">BINANCE TRAFFIC · THIS BROWSER SESSION</div>
+  <div class="perf-grid">
+   <div class="perf-metric"><span>Actual REST network requests</span><strong id="binanceRestNetwork">0</strong></div>
+   <div class="perf-metric"><span>Cache hits</span><strong id="binanceRestCache">0</strong></div>
+   <div class="perf-metric"><span>Duplicate requests coalesced</span><strong id="binanceRestCoalesced">0</strong></div>
+   <div class="perf-metric"><span>REST active / queued</span><strong id="binanceRestActive">0 / 0</strong></div>
+   <div class="perf-metric"><span>Shared kline sockets / streams</span><strong id="binanceKlineWs">0 / 0</strong></div>
+   <div class="perf-metric"><span>Shared aggTrade sockets / streams</span><strong id="binanceTradeWs">0 / 0</strong></div>
+   <div class="perf-metric"><span>HTTP errors</span><strong id="binanceRestErrors">0</strong></div>
+  </div>
+  <div class="note" style="margin:8px 0 4px">REST endpoint breakdown · network / cache / coalesced / errors</div>
+  <div id="binanceEndpointBreakdown" class="note">Collecting Binance request activity…</div>
+  <div class="note" style="margin-top:6px">Counters reset when this page is reloaded. WebSocket counts show shared connections and registered stream subscriptions, not messages or data volume.</div>
+ </div>
  <div class="status" id="perfStatus" style="margin-top:9px">Waiting for first scan.</div><div class="note" id="perfMissing" style="margin-top:6px">Unstarted job details will appear here.</div>
  <table class="perf-table"><thead><tr><th>Cycle</th><th>Workers</th><th>Duration</th><th>Coins</th><th>Started</th><th>Finished</th><th>Failed</th><th>Not started</th><th>Cache hits</th></tr></thead><tbody id="perfHistory"><tr><td colspan="9">No completed scans yet.</td></tr></tbody></table>
 </details>
@@ -494,7 +509,9 @@ let marketChanges=new Map();
 const candleCache=window.__shortHunterCandleCache||(window.__shortHunterCandleCache=new Map());
 const sharedRestCache=window.__shortHunterRestCache||(window.__shortHunterRestCache=new Map());
 const sharedRestFlights=window.__shortHunterRestFlights||(window.__shortHunterRestFlights=new Map());
-const sharedRestMetrics={networkRequests:0,cacheHits:0,coalesced:0};
+const sharedRestMetrics={networkRequests:0,cacheHits:0,coalesced:0,byEndpoint:{},statusErrors:{}};
+function sharedRestCategory(url){try{const u=new URL(url,location.href),p=u.pathname;if(p.includes('/openInterestHist'))return 'Historical OI';if(p.includes('/openInterest'))return 'Live OI';if(p.includes('/klines'))return 'Klines';if(p.includes('/ticker/24hr'))return '24h ticker';if(p.includes('/exchangeInfo'))return 'Exchange info';if(p.includes('/premiumIndex'))return 'Premium index';return p.split('/').pop()||'Other';}catch(e){return 'Other';}}
+function sharedRestStats(){return {networkRequests:sharedRestMetrics.networkRequests,cacheHits:sharedRestMetrics.cacheHits,coalesced:sharedRestMetrics.coalesced,active:sharedRestActive,queued:sharedRestQueue.length,byEndpoint:Object.entries(sharedRestMetrics.byEndpoint).map(([name,v])=>({name,...v})),statusErrors:{...sharedRestMetrics.statusErrors},klineSockets:sharedKlineSockets.size,klineStreams:[...sharedKlineOwners.values()].reduce((n,x)=>n+x.streams.size,0),aggTradeSockets:sharedAggTradeSockets.size,aggTradeStreams:[...sharedAggTradeOwners.values()].reduce((n,x)=>n+x.streams.size,0)};}
 let sharedBinanceCooldownUntil=0,sharedRestActive=0;const sharedRestQueue=[];
 function acquireSharedRestSlot(){if(sharedRestActive<20){sharedRestActive++;return Promise.resolve();}return new Promise(resolve=>sharedRestQueue.push(resolve));}
 function releaseSharedRestSlot(){const next=sharedRestQueue.shift();if(next)next();else sharedRestActive=Math.max(0,sharedRestActive-1);}
@@ -508,16 +525,16 @@ function sharedRestTtl(url){
 }
 async function sharedBinanceJson(url){
  const now=Date.now(),ttl=sharedRestTtl(url),cached=sharedRestCache.get(url);
- if(cached&&now-cached.time<ttl){sharedRestMetrics.cacheHits++;return cached.value;}
+ if(cached&&now-cached.time<ttl){sharedRestMetrics.cacheHits++;const k=sharedRestCategory(url),v=sharedRestMetrics.byEndpoint[k]||(sharedRestMetrics.byEndpoint[k]={network:0,cache:0,coalesced:0,errors:0});v.cache++;return cached.value;}
  if(now<sharedBinanceCooldownUntil){const error=new Error('Binance shared cooldown · retry in '+Math.ceil((sharedBinanceCooldownUntil-now)/1000)+'s');error.status=429;error.retryAfter=Math.ceil((sharedBinanceCooldownUntil-now)/1000);throw error;}
- const pending=sharedRestFlights.get(url);if(pending){sharedRestMetrics.coalesced++;return pending;}
+ const pending=sharedRestFlights.get(url);if(pending){sharedRestMetrics.coalesced++;const k=sharedRestCategory(url),v=sharedRestMetrics.byEndpoint[k]||(sharedRestMetrics.byEndpoint[k]={network:0,cache:0,coalesced:0,errors:0});v.coalesced++;return pending;}
  const request=(async()=>{
   await acquireSharedRestSlot();
   try{
    if(Date.now()<sharedBinanceCooldownUntil){const error=new Error('Binance shared cooldown active');error.status=429;error.retryAfter=Math.ceil((sharedBinanceCooldownUntil-Date.now())/1000);throw error;}
-   sharedRestMetrics.networkRequests++;if(typeof performance!=='undefined'&&performance&&Number.isFinite(performance.restRequests))performance.restRequests++;
+   sharedRestMetrics.networkRequests++;const endpoint=sharedRestCategory(url),endpointStats=sharedRestMetrics.byEndpoint[endpoint]||(sharedRestMetrics.byEndpoint[endpoint]={network:0,cache:0,coalesced:0,errors:0});endpointStats.network++;if(typeof performance!=='undefined'&&performance&&Number.isFinite(performance.restRequests))performance.restRequests++;
    const response=await fetch(url,{cache:'no-store'});
-   if(!response.ok){const retryAfter=Math.max(1,Number(response.headers.get('Retry-After'))||(response.status===418?120:60));if(response.status===418||response.status===429)sharedBinanceCooldownUntil=Math.max(sharedBinanceCooldownUntil,Date.now()+retryAfter*1000);const error=new Error('Binance HTTP '+response.status);error.status=response.status;error.retryAfter=retryAfter;throw error;}
+   if(!response.ok){const errorKey=String(response.status);sharedRestMetrics.statusErrors[errorKey]=(sharedRestMetrics.statusErrors[errorKey]||0)+1;endpointStats.errors++;const retryAfter=Math.max(1,Number(response.headers.get('Retry-After'))||(response.status===418?120:60));if(response.status===418||response.status===429)sharedBinanceCooldownUntil=Math.max(sharedBinanceCooldownUntil,Date.now()+retryAfter*1000);const error=new Error('Binance HTTP '+response.status);error.status=response.status;error.retryAfter=retryAfter;throw error;}
    const value=await response.json();sharedRestCache.set(url,{time:Date.now(),value});if(sharedRestCache.size>3000){for(const [key,item] of sharedRestCache){if(Date.now()-item.time>sharedRestTtl(key))sharedRestCache.delete(key);if(sharedRestCache.size<=2500)break;}}return value;
   }finally{releaseSharedRestSlot();}
  })();
@@ -1895,7 +1912,17 @@ function updateUniverseControls(){
 }
 $('universeMode').onchange=updateUniverseControls;
 updateUniverseControls();
-window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getSharedOpenInterestHistory,setSharedKlineOwner,removeSharedKlineOwner,sharedKlineStats,setSharedAggTradeOwner,removeSharedAggTradeOwner,sharedAggTradeStats};
+window.__shortHunterSharedData={sharedBinanceJson,sharedRestStats,getSharedOpenInterest,getSharedOpenInterestHistory,setSharedKlineOwner,removeSharedKlineOwner,sharedKlineStats,setSharedAggTradeOwner,removeSharedAggTradeOwner,sharedAggTradeStats};
+function renderBinanceTrafficDiagnostic(){
+ const d=window.__shortHunterSharedData?.sharedRestStats?.();if(!d)return;
+ const put=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=String(value);};
+ put('binanceRestNetwork',d.networkRequests);put('binanceRestCache',d.cacheHits);put('binanceRestCoalesced',d.coalesced);put('binanceRestActive',d.active+' / '+d.queued);
+ put('binanceKlineWs',d.klineSockets+' / '+d.klineStreams);put('binanceTradeWs',d.aggTradeSockets+' / '+d.aggTradeStreams);
+ put('binanceRestErrors',Object.values(d.statusErrors).reduce((a,b)=>a+b,0));
+ const box=document.getElementById('binanceEndpointBreakdown');if(box)box.innerHTML=d.byEndpoint.length?d.byEndpoint.sort((a,b)=>b.network-a.network).map(x=>'<div style="display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px solid var(--border)"><span>'+x.name+'</span><span style="font-variant-numeric:tabular-nums;text-align:right">'+x.network+' / '+x.cache+' / '+x.coalesced+' / '+x.errors+'</span></div>').join(''):'No REST requests recorded yet.';
+}
+setInterval(renderBinanceTrafficDiagnostic,1000);renderBinanceTrafficDiagnostic();
+
 })();
 </script>
 
