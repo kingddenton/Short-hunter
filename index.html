@@ -2103,8 +2103,9 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
     <div class="blue-rsi-threshold"><label for="blueRsi1mThreshold">1m RSI &gt;</label><input id="blueRsi1mThreshold" type="number" min="0" max="100" step="0.1" value="90"></div>
     <div class="blue-rsi-threshold"><label for="blueRsi3mThreshold">3m RSI &gt;</label><input id="blueRsi3mThreshold" type="number" min="0" max="100" step="0.1" value="83"></div>
     <div class="blue-rsi-threshold"><label for="blueRsi5mThreshold">5m RSI &gt;</label><input id="blueRsi5mThreshold" type="number" min="0" max="100" step="0.1" value="83"></div>
+    <div class="blue-rsi-threshold"><label for="blueRsi15mThreshold">15m RSI &gt;</label><input id="blueRsi15mThreshold" type="number" min="0" max="100" step="0.1" value="83"></div>
    </div>
-   <div class="note">Blue Alert monitors only 1m, 3m and 5m RSI. Each threshold is independently editable.</div>
+   <div class="note">Blue Alert checks 1m, 3m, 5m and 15m RSI against independent editable thresholds, using the existing full-market RSI monitor.</div>
   </div>
   <div class="oiu-red-macd-controls">
    <span class="note">Shared RSI data · no extra Binance requests</span><button id="blueRsiRefresh" type="button" class="small-btn">Refresh</button><button id="blueRsiClear" type="button" class="small-btn">Clear</button>
@@ -2244,7 +2245,6 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
   return true;
  }
  // Blue Alert reads the exact RSI values used by the visible OIU timeframe panels.
- window.__shortHunterGetBlueRsiSnapshot=()=>{const values={},symbols=new Set();for(const coin of macdAlertCoins){if(!coin||!coin.symbol)continue;for(const tf of ['1m','3m','5m']){const value=oiuRsiValue(coin.symbol,tf);if(Number.isFinite(value)){const key=coin.symbol+'|'+tf;values[key]={rsi:value,time:Date.now()};symbols.add(coin.symbol);}}}return {symbols:[...symbols],values};};
  function oiuRsiValue(symbol,tf,period=14){
   const rows=(macdCandles.get(symbol+'|'+tf)||[]).filter(x=>Number(x[6])<Date.now()).sort((a,b)=>Number(a[0])-Number(b[0]));
   if(rows.length<=period)return null;
@@ -2664,7 +2664,7 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
 (()=>{
  // Blue RSI consumes the existing Short Hunter candle cache read-only.
  // It owns alert qualification and presentation, but creates no market-data feeds or REST requests.
- const $=id=>document.getElementById(id),TFS=['1m','3m','5m'],STORE='shortHunterBlueRsiIndependent_v1';
+ const $=id=>document.getElementById(id),TFS=['1m','3m','5m','15m'],STORE='shortHunterBlueRsiIndependent_v1';
  const candleCache=window.__shortHunterCandleCache;let active=false,universe=[],renderTimer=null,lastCacheCheck=0,rsiSnapshot={symbols:[],values:{}};
  const alertRecords=new Map(),expiredWhileQualified=new Set(),highAlarmCandles=new Map();
  const alertRetentionMs=5*60*1000;
@@ -2699,10 +2699,10 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
   lastQualifyingKeys=new Set(qualifying.keys());const rows=[...alertRecords.values()].sort((a,b)=>b.createdAt-a.createdAt);
   $('blueRsiCount').textContent=String(rows.length);
   $('blueRsiAlerts').innerHTML=rows.length?rows.map(x=>{const volume=rolling5mQuoteVolume(x.symbol);return '<div class="oiu-red-macd-row rsi83-alert"><strong>'+x.symbol+'</strong><span class="blue-rsi-tf">'+x.tf+'</span><span class="oiu-red-macd-value">'+x.value.toFixed(1)+'</span><span class="blue-rsi-volume">'+formatCompactVolume(volume)+'</span></div>';}).join(''):'<div class="empty">No coins currently exceed their RSI thresholds</div>';
-  if(active)status(universe.length+' coins · one latest alert per coin · RSI ≥ 93 alarm · no additional Binance requests');
+  if(active)status(universe.length+' coins · 1m/3m/5m/15m RSI · one latest alert per coin · no additional Binance requests');
  }
  function queueRender(){if(renderTimer!==null)return;renderTimer=setTimeout(()=>{renderTimer=null;render();},250);}
- function start(){if(active)return;armHighAlarmAudio();active=true;refreshUniverse();status('Blue Alert connected to existing 8-timeframe RSI data');render();if(!window.__shortHunterBlueRsiCacheListener){window.__shortHunterBlueRsiCacheListener=true;document.addEventListener('visibilitychange',queueRender);} }
+ function start(){if(active)return;armHighAlarmAudio();active=true;refreshUniverse();status('Blue Alert connected to shared full-market RSI data');render();if(!window.__shortHunterBlueRsiCacheListener){window.__shortHunterBlueRsiCacheListener=true;document.addEventListener('visibilitychange',queueRender);} }
  function stop(){active=false;if(renderTimer!==null)clearTimeout(renderTimer);renderTimer=null;status('Blue Alert stopped · shared market-data engine remains unchanged');}
  for(const tf of TFS)$('blueRsi'+tf+'Threshold').addEventListener('input',()=>{save();render();});
  window.__shortHunterBlueRsi={start,stop,isActive:()=>active,refresh:()=>{refreshUniverse();render();},clear:()=>{stop();alertRecords.clear();expiredWhileQualified.clear();highAlarmCandles.clear();lastQualifyingKeys.clear();render();status('Blue Alert records cleared · shared RSI data untouched');}};
