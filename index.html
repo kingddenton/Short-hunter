@@ -682,6 +682,7 @@ function playMonitorTone(tf,force=false){
  }catch(error){}
 }
 function triggerMonitorSound(tf){playMonitorTone(tf,false);}
+window.__shortHunterPlayMonitorTone=triggerMonitorSound;
 function readRsiMonitorMinimum(tf){
  const el=$('rsiMonitorMin_'+tf),raw=el?el.value.trim():'';
  const min=Number(raw);
@@ -2294,8 +2295,15 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
   }
   return dir[n-1];
  }
+ const rsi93Above=new Set();
  function renderRsiThresholdAlerts(){
   const tfs=['1m','3m','5m'],rows=[];
+  for(const coin of redMacdCoins)for(const tf of tfs){
+   const key=coin.symbol+'|'+tf,value=oiuRsiValue(coin.symbol,tf);
+   if(!Number.isFinite(value))continue;
+   if(value>93){if(!rsi93Above.has(key)){rsi93Above.add(key);window.__shortHunterPlayMonitorTone?.(tf);}}
+   else rsi93Above.delete(key);
+  }
   for(const coin of redMacdCoins)for(const tf of tfs){
    const raw=$('purpleRsi'+tf+'Threshold')?.value??'',threshold=Number(raw),value=oiuRsiValue(coin.symbol,tf);
    if(raw.trim()!==''&&Number.isFinite(threshold)&&Number.isFinite(value)&&value>threshold)rows.push({symbol:coin.symbol,tf,value});
