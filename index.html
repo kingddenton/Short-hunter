@@ -523,12 +523,12 @@ async function sharedBinanceJson(url){
 async function getSharedOpenInterest(symbol){const row=await sharedBinanceJson('https://fapi.binance.com/fapi/v1/openInterest?symbol='+encodeURIComponent(symbol));return {symbol,time:Number(row&&row.time)||0,openInterest:Number(row&&row.openInterest)||0};}
 async function getSharedOpenInterestHistory(symbol,period='5m',limit=500){return sharedBinanceJson('https://fapi.binance.com/futures/data/openInterestHist?symbol='+encodeURIComponent(symbol)+'&period='+encodeURIComponent(period)+'&limit='+encodeURIComponent(limit));}
 
-const sharedKlineOwners=new Map(),sharedKlineSockets=new Map();
+const sharedKlineOwners=new Map(),sharedKlineSockets=new Map(),sharedKlineRetry=new Map(),sharedKlineTimers=new Map();
 let sharedKlineDesiredKey='',sharedKlineGeneration=0,sharedKlineRebuildTimer=null,sharedKlineOpen=0,sharedKlineReconnects=0;
 function sharedKlineStats(owner){const item=sharedKlineOwners.get(owner);return {streams:item?item.streams.size:0,connections:sharedKlineSockets.size,open:sharedKlineOpen,reconnects:sharedKlineReconnects};}
 function closeSharedKlineSockets(){
  for(const ws of sharedKlineSockets.values()){ws.onclose=null;ws.onerror=null;try{ws.close();}catch(e){}}
- sharedKlineSockets.clear();sharedKlineOpen=0;
+ sharedKlineSockets.clear();sharedKlineOpen=0;for(const timer of sharedKlineTimers.values())clearTimeout(timer);sharedKlineTimers.clear();sharedKlineRetry.clear();
 }
 function scheduleSharedKlineRebuild(){
  if(sharedKlineRebuildTimer!==null)return;
@@ -557,7 +557,7 @@ function connectSharedKlineChunk(index,streams,generation,routes){
  if(generation!==sharedKlineGeneration||!streams.length)return;
  const ws=new WebSocket('wss://fstream.binance.com/market/stream?streams='+streams.join('/'));let opened=false;
  sharedKlineSockets.set(index,ws);
- ws.onopen=()=>{if(sharedKlineSockets.get(index)!==ws)return;opened=true;sharedKlineOpen++;};
+ ws.onopen=()=>{if(sharedKlineSockets.get(index)!==ws)return;opened=true;sharedKlineOpen++;sharedKlineRetry.set(index,1000);};
  ws.onmessage=event=>{
   if(sharedKlineSockets.get(index)!==ws)return;
   try{
@@ -573,7 +573,7 @@ function connectSharedKlineChunk(index,streams,generation,routes){
   if(sharedKlineSockets.get(index)!==ws)return;
   sharedKlineSockets.delete(index);if(opened)sharedKlineOpen=Math.max(0,sharedKlineOpen-1);
   if(generation!==sharedKlineGeneration)return;
-  sharedKlineReconnects++;setTimeout(()=>connectSharedKlineChunk(index,streams,generation,routes),Math.min(30000,1000*Math.pow(2,Math.min(sharedKlineReconnects,5))));
+  sharedKlineReconnects++;const delay=sharedKlineRetry.get(index)||1000;sharedKlineRetry.set(index,Math.min(delay*2,30000));const timer=setTimeout(()=>{sharedKlineTimers.delete(index);connectSharedKlineChunk(index,streams,generation,routes);},delay);sharedKlineTimers.set(index,timer);
  };
 }
 
