@@ -2647,25 +2647,36 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
 </script>
 <script>
 (()=>{
- // Blue RSI is a fully isolated market-data engine. Only its DOM interface is shared.
- const $=id=>document.getElementById(id),BASE='https://fapi.binance.com',WS='wss://fstream.binance.com/stream?streams=',TFS=['1m','3m','5m'],MIN_VOL=2000000,PERIOD=14,STORE='shortHunterBlueRsiIndependent_v1';
- let active=false,generation=0,universeAt=0,universe=[],sockets=new Map(),retry=new Map(),socketOpen=0,messageCount=0,reconnects=0,lastMessage=0,seeded=new Set(),seedFlights=new Set(),loop=null,universeKey='',renderTimer=null,audioContext=null;
- const candles=new Map(),liveRows=new Map(),highAlarmCandles=new Map(),alertRecords=new Map(),expiredWhileQualified=new Set();
+ // Blue RSI consumes the existing Short Hunter candle cache read-only.
+ // It owns alert qualification and presentation, but creates no market-data feeds or REST requests.
+ const $=id=>document.getElementById(id),TFS=['1m','3m','5m'],PERIOD=14,STORE='shortHunterBlueRsiIndependent_v1';
+ const candleCache=window.__shortHunterCandleCache;
+ let active=false,universe=[],audioContext=null,renderTimer=null,lastCacheCheck=0;
+ const highAlarmCandles=new Map(),alertRecords=new Map(),expiredWhileQualified=new Set();
  const alertRetentionMs=5*60*1000,HIGH_ALARM_RSI=93;
  let lastQualifyingKeys=new Set();
  const stamp=t=>new Date(t).toLocaleTimeString();
  const status=msg=>{const el=$('blueRsiStatus');if(el)el.textContent=msg;};
- async function getJson(url){
-  const response=await fetch(url,{cache:'no-store'});
-  if(!response.ok)throw new Error('Binance HTTP '+response.status);
-  return response.json();
- }
  const save=()=>{try{localStorage.setItem(STORE,JSON.stringify({thresholds:Object.fromEntries(TFS.map(tf=>[tf,$('blueRsi'+tf+'Threshold').value])),mode:$('blueRsiCandleMode').value}));}catch(e){}};
  const load=()=>{try{const x=JSON.parse(localStorage.getItem(STORE)||'{}');for(const tf of TFS)if(x.thresholds&&x.thresholds[tf]!==undefined)$('blueRsi'+tf+'Threshold').value=String(x.thresholds[tf]);if(x.mode)$('blueRsiCandleMode').value=x.mode==='live'?'live':'closed';}catch(e){}};
+ function cacheRows(symbol,tf){
+  if(!(candleCache instanceof Map))return [];
+  const rows=candleCache.get(symbol+'|'+tf);
+  return Array.isArray(rows)?rows.slice().sort((a,b)=>Number(a[0])-Number(b[0])):[];
+ }
+ function refreshUniverse(){
+  if(!(candleCache instanceof Map)){universe=[];status('Waiting for the existing Short Hunter candle cache');return;}
+  const symbols=new Set();
+  for(const key of candleCache.keys()){
+   const split=key.split('|'),symbol=split[0],tf=split[1];
+   if(TFS.includes(tf))symbols.add(symbol);
+  }
+  universe=[...symbols].filter(symbol=>TFS.every(tf=>cacheRows(symbol,tf).length>PERIOD)).sort();
+  lastCacheCheck=Date.now();
+ }
  function rsi(symbol,tf,forceLive=false){
-  const key=symbol+'|'+tf,rows=(candles.get(key)||[]).slice().sort((a,b)=>Number(a[0])-Number(b[0]));
-  const useLive=forceLive||$('blueRsiCandleMode').value==='live',live=liveRows.get(key);
-  if(useLive&&live){const i=rows.findIndex(x=>Number(x[0])===Number(live[0]));if(i>=0)rows[i]=live;else rows.push(live);rows.sort((a,b)=>Number(a[0])-Number(b[0]));}
+  const rows=cacheRows(symbol,tf);
+  const useLive=forceLive||$('blueRsiCandleMode').value==='live';
   const valid=useLive?rows:rows.filter(x=>Number(x[6])<Date.now());
   if(valid.length<=PERIOD)return null;
   let gain=0,loss=0;
@@ -2675,7 +2686,7 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
   return al===0?100:100-100/(1+ag/al);
  }
  function rolling15mQuoteVolume(symbol){
-  const rows=(candles.get(symbol+'|3m')||[]).filter(x=>Number(x[6])<Date.now()).slice(-5);
+  const rows=cacheRows(symbol,'3m').filter(x=>Number(x[6])<Date.now()).slice(-5);
   if(rows.length<5)return null;
   return rows.reduce((sum,x)=>sum+(Number(x[7])||0),0);
  }
@@ -2689,77 +2700,32 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
  }
  function checkHighAlarm(){
   if(!active)return;const newly=[];
-  for(const tf of TFS)for(const coin of universe){const key=coin.symbol+'|'+tf,live=liveRows.get(key);if(!live)continue;const value=rsi(coin.symbol,tf,true);if(!Number.isFinite(value)||value<=HIGH_ALARM_RSI)continue;const open=Number(live[0]);if(highAlarmCandles.get(key)===open)continue;highAlarmCandles.set(key,open);newly.push({symbol:coin.symbol,tf,value});}
+  for(const tf of TFS)for(const symbol of universe){const rows=cacheRows(symbol,tf),live=rows[rows.length-1];if(!live||Number(live[6])<Date.now())continue;const value=rsi(symbol,tf,true);if(!Number.isFinite(value)||value<=HIGH_ALARM_RSI)continue;const open=Number(live[0]),key=symbol+'|'+tf;if(highAlarmCandles.get(key)===open)continue;highAlarmCandles.set(key,open);newly.push({symbol,tf,value});}
   if(newly.length){playHighAlarm();const first=newly[0],more=newly.length>1?' +'+(newly.length-1)+' more':'';$('blueRsiHighAlarmStatus').textContent='HIGH ALARM · '+first.symbol+' · '+first.tf+' RSI '+first.value.toFixed(1)+more+' · '+stamp(Date.now());}
  }
  function render(){
+  if(Date.now()-lastCacheCheck>5000)refreshUniverse();
   checkHighAlarm();const now=Date.now(),qualifying=new Map();
-  for(const tf of TFS){const threshold=Math.max(0,Math.min(100,Number($('blueRsi'+tf+'Threshold').value)||0));for(const coin of universe){const value=rsi(coin.symbol,tf),key=coin.symbol+'|'+tf;if(Number.isFinite(value)&&value>threshold)qualifying.set(key,{symbol:coin.symbol,tf,value});}}
+  for(const tf of TFS){const threshold=Math.max(0,Math.min(100,Number($('blueRsi'+tf+'Threshold').value)||0));for(const symbol of universe){const value=rsi(symbol,tf),key=symbol+'|'+tf;if(Number.isFinite(value)&&value>threshold)qualifying.set(key,{symbol,tf,value});}}
   for(const [symbol,record] of alertRecords){const key=symbol+'|'+record.tf;if(now>=record.expiresAt){alertRecords.delete(symbol);if(qualifying.has(key))expiredWhileQualified.add(key);}}
   for(const key of [...expiredWhileQualified])if(!qualifying.has(key))expiredWhileQualified.delete(key);
   for(const [key,item] of qualifying){if(expiredWhileQualified.has(key))continue;const existing=alertRecords.get(item.symbol);if(!lastQualifyingKeys.has(key))alertRecords.set(item.symbol,{...item,createdAt:now,expiresAt:now+alertRetentionMs});else if(existing&&existing.tf===item.tf)existing.value=item.value;}
   lastQualifyingKeys=new Set(qualifying.keys());const rows=[...alertRecords.values()].sort((a,b)=>b.value-a.value);
   $('blueRsiCount').textContent=String(rows.length);
   $('blueRsiAlerts').innerHTML=rows.length?rows.map(x=>{const volume=rolling15mQuoteVolume(x.symbol);return '<div class="oiu-red-macd-row rsi83-alert"><strong>'+x.symbol+'</strong><span class="blue-rsi-tf">'+x.tf+'</span><span class="oiu-red-macd-value">'+x.value.toFixed(1)+'</span><span class="blue-rsi-volume">'+(Number.isFinite(volume)?Number(volume).toLocaleString('en-US',{maximumFractionDigits:2}):'—')+'</span></div>';}).join(''):'<div class="empty">No coins currently exceed their RSI thresholds</div>';
-  if(active)status(universe.length+' eligible USDT perpetuals · $2M+ 24h quote volume · '+socketOpen+'/'+sockets.size+' independent connections · '+seeded.size+' candle sets seeded · '+messageCount.toLocaleString()+' updates · '+reconnects+' reconnects · '+(lastMessage?stamp(lastMessage):'waiting for data'));
+  if(active)status(universe.length+' cached USDT perpetuals · reading existing 1m/3m/5m candles · 0 Blue Alert market-data requests');
  }
- function queueRender(){if(renderTimer!==null)return;renderTimer=setTimeout(()=>{renderTimer=null;render();},500);}
- async function refreshUniverse(force=false){
-  if(!force&&Date.now()-universeAt<5*60*1000)return;
-  const [info,tickers]=await Promise.all([getJson(BASE+'/fapi/v1/exchangeInfo'),getJson(BASE+'/fapi/v1/ticker/24hr')]);
-  const eligible=new Set(info.symbols.filter(x=>x.status==='TRADING'&&x.quoteAsset==='USDT'&&x.marginAsset==='USDT').map(x=>x.symbol));
-  universe=tickers.filter(x=>eligible.has(x.symbol)&&Number(x.quoteVolume)>=MIN_VOL).map(x=>({symbol:x.symbol,quoteVolume:Number(x.quoteVolume)||0})).sort((a,b)=>a.symbol.localeCompare(b.symbol));universeAt=Date.now();render();
- }
- function closeSockets(){for(const [id,ws] of sockets){if(ws._retryTimer)clearTimeout(ws._retryTimer);ws.onclose=null;ws.onerror=null;try{ws.close();}catch(e){}}sockets.clear();socketOpen=0;}
- function stop(){active=false;generation++;if(loop)clearTimeout(loop);loop=null;for(const t of retry.values())clearTimeout(t);retry.clear();closeSockets();seedFlights.clear();status('Blue RSI independent engine stopped · '+universe.length+' universe coins retained');render();}
- function ingest(k){
-  const key=k.s+'|'+k.i,row=[Number(k.t),Number(k.o),Number(k.h),Number(k.l),Number(k.c),Number(k.v),Number(k.T),Number(k.q),Number(k.n),Number(k.V),Number(k.Q),Number(k.B||0)];
-  if(!row.slice(0,7).every(Number.isFinite))return;
-  liveRows.set(key,row);
-  if(k.x){const list=candles.get(key)||[],i=list.findIndex(x=>Number(x[0])===row[0]);if(i>=0)list[i]=row;else list.push(row);list.sort((a,b)=>Number(a[0])-Number(b[0]));if(list.length>200)list.splice(0,list.length-200);candles.set(key,list);liveRows.delete(key);}
- }
- async function seedOne(symbol,tf,gen){
-  const key=symbol+'|'+tf;if(seeded.has(key)||seedFlights.has(key))return;seedFlights.add(key);
-  try{
-   const data=await getJson(BASE+'/fapi/v1/klines?symbol='+encodeURIComponent(symbol)+'&interval='+tf+'&limit=101);
-   if(gen!==generation)return;const closed=data.filter(x=>Number(x[6])<Date.now()).map(x=>x.map((v,i)=>i<=7?Number(v):v));
-   if(closed.length<100)throw new Error('Waiting for 100 completed candles');
-   const merged=new Map(closed.map(x=>[Number(x[0]),x]));for(const x of candles.get(key)||[])if(Number(x[6])<Date.now())merged.set(Number(x[0]),x);
-   candles.set(key,[...merged.values()].sort((a,b)=>Number(a[0])-Number(b[0])).slice(-200));seeded.add(key);
-  }catch(e){if(active&&gen===generation)status('Blue RSI history seed · '+symbol+' '+tf+' · '+String(e.message||e));}
-  finally{seedFlights.delete(key);queueRender();}
- }
- function connectChunk(id,streams,gen){
-  if(!active||gen!==generation)return;
-  const url=WS+streams.join('/'),ws=new WebSocket(url);sockets.set(id,ws);
-  ws.onopen=()=>{if(gen!==generation)return;socketOpen=[...sockets.values()].filter(x=>x.readyState===WebSocket.OPEN).length;queueRender();};
-  ws.onmessage=event=>{if(gen!==generation)return;try{const payload=JSON.parse(event.data),k=payload.data?.k;if(!k)return;messageCount++;lastMessage=Date.now();ingest(k);queueRender();}catch(e){}};
-  ws.onerror=()=>{try{ws.close();}catch(e){}};
-  ws.onclose=()=>{if(gen!==generation||!active)return;sockets.delete(id);socketOpen=[...sockets.values()].filter(x=>x.readyState===WebSocket.OPEN).length;reconnects++;const old=retry.get(id);if(old)clearTimeout(old);const delay=Math.min(30000,1000*Math.pow(2,Math.min(5,(reconnects%6))));const timer=setTimeout(()=>{retry.delete(id);connectChunk(id,streams,gen);},delay);retry.set(id,timer);queueRender();};
- }
- async function syncFeeds(){
-  const symbols=universe.map(x=>x.symbol),key=symbols.join(',');
-  if(key!==universeKey){
-   universeKey=key;generation++;const gen=generation;for(const t of retry.values())clearTimeout(t);retry.clear();closeSockets();
-   const streams=symbols.flatMap(symbol=>TFS.map(tf=>symbol.toLowerCase()+'@kline_'+tf)),chunks=[];for(let i=0;i<streams.length;i+=80)chunks.push(streams.slice(i,i+80));
-   chunks.forEach((chunk,i)=>connectChunk(i,chunk,gen));
-   const tasks=symbols.flatMap(symbol=>TFS.map(tf=>[symbol,tf]));let pos=0;
-   await Promise.all(Array.from({length:6},async()=>{while(pos<tasks.length&&active&&gen===generation){const [symbol,tf]=tasks[pos++];await seedOne(symbol,tf,gen);}}));
-  }else{
-   const gen=generation,tasks=symbols.flatMap(symbol=>TFS.map(tf=>[symbol,tf])).filter(([symbol,tf])=>!seeded.has(symbol+'|'+tf)&&!seedFlights.has(symbol+'|'+tf));let pos=0;
-   await Promise.all(Array.from({length:6},async()=>{while(pos<tasks.length&&active&&gen===generation){const [symbol,tf]=tasks[pos++];await seedOne(symbol,tf,gen);}}));
-  }
- }
- async function cycle(){if(!active)return;try{await refreshUniverse(false);if(active)await syncFeeds();}catch(e){status('Blue RSI independent data error · '+String(e.message||e));}render();if(active)loop=setTimeout(cycle,30000);}
- function start(){if(active)return;armHighAlarmAudio();active=true;status('Starting isolated Blue RSI engine…');cycle();}
+ function queueRender(){if(renderTimer!==null)return;renderTimer=setTimeout(()=>{renderTimer=null;render();},250);}
+ function start(){if(active)return;armHighAlarmAudio();active=true;refreshUniverse();status('Blue Alert connected to existing local candle data');render();if(!window.__shortHunterBlueRsiCacheListener){window.__shortHunterBlueRsiCacheListener=true;document.addEventListener('visibilitychange',queueRender);} }
+ function stop(){active=false;if(renderTimer!==null)clearTimeout(renderTimer);renderTimer=null;status('Blue Alert stopped · shared market-data engine remains unchanged');}
  for(const tf of TFS)$('blueRsi'+tf+'Threshold').addEventListener('input',()=>{save();render();});
  $('blueRsiCandleMode').addEventListener('change',()=>{save();render();});
- window.__shortHunterBlueRsi={start,stop,isActive:()=>active,refresh:()=>{if(active){universeAt=0;cycle();}},clear:()=>{const wasActive=active;stop();universe=[];universeAt=0;universeKey='';candles.clear();liveRows.clear();seeded.clear();seedFlights.clear();highAlarmCandles.clear();alertRecords.clear();expiredWhileQualified.clear();lastQualifyingKeys.clear();render();status('Blue RSI independent engine cleared');$('blueRsiHighAlarmStatus').textContent='RSI > 93 LIVE HIGH ALARM · arms when main scanner starts';if(wasActive)start();}};
- $('blueRsiRefresh').addEventListener('click',()=>{if(active){universeAt=0;cycle();}else status('Start Blue RSI using the main scanner interface');});
+ window.__shortHunterBlueRsi={start,stop,isActive:()=>active,refresh:()=>{refreshUniverse();render();},clear:()=>{stop();highAlarmCandles.clear();alertRecords.clear();expiredWhileQualified.clear();lastQualifyingKeys.clear();render();status('Blue Alert records cleared · shared candle cache untouched');$('blueRsiHighAlarmStatus').textContent='RSI > 93 LIVE HIGH ALARM · arms when Blue Alert starts';}};
+ $('blueRsiRefresh').addEventListener('click',()=>{refreshUniverse();render();status('Blue Alert refreshed from existing local candle data');});
  $('blueRsiClear').addEventListener('click',()=>window.__shortHunterBlueRsi.clear());
- load();render();setInterval(()=>{if(active)render();},1500);
+ load();refreshUniverse();render();setInterval(()=>{if(active)render();},500);
 })();
-</script>>
+</script>>>
 
 
 <script>
