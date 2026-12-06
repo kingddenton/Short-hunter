@@ -2741,6 +2741,9 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
  for(const tf of TFS)$('blueRsi'+tf+'Threshold').addEventListener('input',()=>{save();render();});
  $('blueRsiCandleMode').addEventListener('change',()=>{save();render();});
  window.__shortHunterBlueRsi={start,stop,isActive:()=>active,refresh:()=>{if(active){universeAt=0;cycle();}},clear:()=>{const wasActive=active;stop();universe=[];universeAt=0;universeKey='';candles.clear();liveRows.clear();seeded.clear();seedFlights.clear();highAlarmCandles.clear();render();status('Blue RSI engine cleared');$('blueRsiHighAlarmStatus').textContent='RSI > 93 LIVE HIGH ALARM · arms when main scanner starts';if(wasActive)start();}};
+ // Explicitly bind Blue RSI to the main Start button as a fail-safe.
+ // The start() method is idempotent, so this is safe alongside the main scanner hook.
+ $('startBtn').addEventListener('click',()=>{if(!active)start();});
  $('blueRsiRefresh').addEventListener('click',()=>{if(active){universeAt=0;cycle();}else status('Start the main scanner to refresh Blue RSI data');});
  $('blueRsiClear').addEventListener('click',()=>window.__shortHunterBlueRsi.clear());
  load();render();setInterval(()=>{if(active)render();},1500);
