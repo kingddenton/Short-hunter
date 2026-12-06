@@ -2626,6 +2626,7 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
  const TFS=['1m','3m','5m'],MIN_VOL=2000000,PERIOD=14,STORE='shortHunterBlueRsiIndependent_v1';
  let active=false,generation=0,universeAt=0,universe=[],sockets=new Map(),retry=new Map(),socketOpen=0,messageCount=0,reconnects=0,lastMessage=0,seeded=new Set(),seedFlights=new Set(),loop=null,universeKey='',renderTimer=null,audioContext=null;
  const candles=window.__shortHunterCandleCache||(window.__shortHunterCandleCache=new Map()),liveRows=new Map(),highAlarmCandles=new Map();
+ const alertRetentionMs=5*60*1000,alertRecords=new Map(),expiredWhileQualified=new Set();
  const HIGH_ALARM_RSI=93;
  const stamp=t=>new Date(t).toLocaleTimeString();
  const status=(msg)=>{const el=$('blueRsiStatus');if(el)el.textContent=msg;};
@@ -2687,10 +2688,21 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
  }
  function render(){
   checkHighAlarm();
-  const rows=[];
+  const now=Date.now(),qualifying=new Map();
   for(const tf of TFS){const threshold=Math.max(0,Math.min(100,Number($('blueRsi'+tf+'Threshold').value)||0));
-   for(const coin of universe){const value=rsi(coin.symbol,tf);if(Number.isFinite(value)&&value>threshold)rows.push({symbol:coin.symbol,tf,value,volume:coin.quoteVolume});}
+   for(const coin of universe){const value=rsi(coin.symbol,tf),key=coin.symbol+'|'+tf;if(Number.isFinite(value)&&value>threshold)qualifying.set(key,{symbol:coin.symbol,tf,value});}
   }
+  for(const [key,record] of alertRecords){
+   if(now>=record.expiresAt){alertRecords.delete(key);if(qualifying.has(key))expiredWhileQualified.add(key);}
+  }
+  for(const key of [...expiredWhileQualified])if(!qualifying.has(key))expiredWhileQualified.delete(key);
+  for(const [key,item] of qualifying){
+   if(expiredWhileQualified.has(key))continue;
+   const existing=alertRecords.get(key);
+   if(existing){existing.value=item.value;}
+   else alertRecords.set(key,{...item,createdAt:now,expiresAt:now+alertRetentionMs});
+  }
+  const rows=[...alertRecords.values()];
   rows.sort((a,b)=>b.value-a.value);
   $('blueRsiCount').textContent=String(rows.length);
   $('blueRsiAlerts').innerHTML=rows.length?rows.map(x=>{const volume=window.__shortHunterGetRollingVolume15m?.(x.symbol);return '<div class="oiu-red-macd-row rsi83-alert"><strong>'+x.symbol+'</strong><span class="blue-rsi-tf">'+x.tf+'</span><span class="oiu-red-macd-value">'+x.value.toFixed(1)+'</span><span class="blue-rsi-volume">'+(Number.isFinite(volume)?Number(volume).toLocaleString('en-US',{maximumFractionDigits:2}):'—')+'</span></div>';}).join(''):'<div class="empty">No coins currently exceed their RSI thresholds</div>';
