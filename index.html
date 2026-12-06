@@ -1927,6 +1927,16 @@ updateUniverseControls();
   <button class="primary" type="button" id="oiuStart">Start</button><button class="stop" type="button" id="oiuStop" disabled>Stop</button><button type="button" id="oiuScanNow">Scan now</button><button type="button" id="oiuClear">Clear boxes</button><button type="button" id="oiuSaveSettings">Save settings</button>
  </div>
  <div class="note">Qualify active Binance USDⓈ-M USDT-margined contracts with 24h USD OI increase strictly above the editable threshold, at least $2m 24h quote volume, and both live rolling 5m and 15m quote volume at or above their independently editable gates. Both gates use the same aggTrade rolling buckets shown in the diagnostic; the completed-1m reference is for comparison only. Each enabled timeframe box lists every coin in the selected monitor universe with its current RSI(14), using completed Binance candles. There is no RSI threshold, direction, or alert-retention logic yet; that will be added later. The separate Red MACD Monitor is unchanged. The RSI panels apply independent RSI(14) ranges and display each coin’s same-timeframe MACD colour and consecutive MACD candle count. Optional 15m Supertrend-green and 15m MACD-positive confirmations apply only to bullish (green MACD) candidates. The 15m MACD confirmation requires a positive histogram only; no candle-count limit is applied. These confirmations do not change OI universe membership or the separate Red MACD Monitor.</div>
+ <section class="panel" id="oiuMacdUniverseDiagnostic" style="margin:12px 0;padding:12px;border-color:#64748b">
+ <div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap"><strong>ALL QUALIFIED RSI-UNIVERSE COINS · 15m MACD DIAGNOSTIC</strong><strong class="status" id="oiuMacdUniverseDiagCount">Waiting for scan</strong></div>
+ <div class="note">Every coin admitted to the eight RSI panels is listed here, grouped by its latest completed 15m MACD histogram. GREEN = above zero; RED = below zero; NEUTRAL = exactly zero; PENDING = no valid 15m MACD reading yet.</div>
+ <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px">
+  <div style="border:1px solid #277d59;border-radius:8px;padding:8px;min-width:0"><strong style="color:var(--green)">GREEN MACD · <span id="oiuMacdUniverseGreenCount">0</span></strong><div id="oiuMacdUniverseGreen" style="max-height:220px;overflow:auto;margin-top:6px"><div class="empty">Waiting for scan</div></div></div>
+  <div style="border:1px solid #9b3e4b;border-radius:8px;padding:8px;min-width:0"><strong style="color:var(--red)">RED MACD · <span id="oiuMacdUniverseRedCount">0</span></strong><div id="oiuMacdUniverseRed" style="max-height:220px;overflow:auto;margin-top:6px"><div class="empty">Waiting for scan</div></div></div>
+  <div style="border:1px solid #64748b;border-radius:8px;padding:8px;min-width:0"><strong>NEUTRAL MACD · <span id="oiuMacdUniverseNeutralCount">0</span></strong><div id="oiuMacdUniverseNeutral" style="max-height:160px;overflow:auto;margin-top:6px"><div class="empty">None</div></div></div>
+  <div style="border:1px solid #a87938;border-radius:8px;padding:8px;min-width:0"><strong style="color:#eab308">15m MACD PENDING · <span id="oiuMacdUniversePendingCount">0</span></strong><div id="oiuMacdUniversePending" style="max-height:160px;overflow:auto;margin-top:6px"><div class="empty">None</div></div></div>
+ </div>
+</section>
  <div class="status" id="oiuMacdStatus">REST MACD 12,26,9 · waiting for first scan</div>
  <section class="panel" id="oiuVolumeDiagnostic" style="margin:12px 0;padding:12px;border-color:#5b6d91">
 <div class="row" style="justify-content:space-between;align-items:center"><strong>LIVE ROLLING QUOTE VOLUME DIAGNOSTIC</strong><strong id="oiuVolumeState" style="color:#ffc078">STOPPED</strong></div>
@@ -2144,6 +2154,29 @@ updateUniverseControls();
   const status=$('oiuRedMacdStatus');
   if(status)status.textContent=redMacdCoins.length+' monitored coins · '+($('oiuRedMacdRequireOi').checked?'24H OI gate ON':'24H OI gate OFF')+' · completed candles · (MACD red AND same-timeframe ST red) + RSI(14)';
  }
+ function renderMacdUniverseDiagnostic(){
+  const groups={BULLISH:[],BEARISH:[],NEUTRAL:[],PENDING:[]};
+  for(const coin of macdAlertCoins.slice().sort((a,b)=>a.symbol.localeCompare(b.symbol))){
+   const macd=macdReadings.get(coin.symbol+'|15m'),direction=macd?.direction||'PENDING';
+   (groups[groups[direction]?direction:'PENDING']).push({symbol:coin.symbol,macd});
+  }
+  const configs=[
+   ['BULLISH','oiuMacdUniverseGreen','oiuMacdUniverseGreenCount','GREEN'],
+   ['BEARISH','oiuMacdUniverseRed','oiuMacdUniverseRedCount','RED'],
+   ['NEUTRAL','oiuMacdUniverseNeutral','oiuMacdUniverseNeutralCount','NEUTRAL'],
+   ['PENDING','oiuMacdUniversePending','oiuMacdUniversePendingCount','PENDING']
+  ];
+  for(const [key,bodyId,countId,label] of configs){
+   const body=$(bodyId),count=$(countId);if(!body||!count)continue;
+   count.textContent=String(groups[key].length);
+   body.innerHTML=groups[key].length?groups[key].map(x=>{
+    const hist=Number.isFinite(x.macd?.histogram)?x.macd.histogram.toFixed(8):'—';
+    return '<div class="oiu-red-macd-row"><strong>'+x.symbol+'</strong><span class="status">'+label+' · '+hist+'</span></div>';
+   }).join(''):'<div class="empty">No coins</div>';
+  }
+  const total=$('oiuMacdUniverseDiagCount');
+  if(total)total.textContent=macdAlertCoins.length+' qualified coins · '+groups.BULLISH.length+' green · '+groups.BEARISH.length+' red · '+groups.NEUTRAL.length+' neutral · '+groups.PENDING.length+' pending';
+ }
  function renderBoxes(){
   const selected=new Set(enabledTFs()),rejectionRows=[];
   for(const tf of TFS){
@@ -2192,6 +2225,7 @@ updateUniverseControls();
   const diag=$('oiuMacdStatus');
   if(diag)diag.textContent='RSI(14) · Binance candle WebSocket · '+macdSocketOpen+'/'+macdSockets.size+' connections · history seeded '+macdSeeded.size+' · last candle '+(macdUpdatedAt?stamp(macdUpdatedAt):'waiting')+' · '+macdErrors+' candle seed errors';
   renderCoinRejectionDiagnostic(rejectionRows);
+  renderMacdUniverseDiagnostic();
   renderRedMacdMonitor();
   renderWsDiagnostic();
  }
