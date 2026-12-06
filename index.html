@@ -2230,6 +2230,8 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
   if(threshold<0)return change<=threshold;
   return true;
  }
+ // Blue Alert reads the exact RSI values used by the visible OIU timeframe panels.
+ window.__shortHunterGetBlueRsiSnapshot=()=>{const values={},symbols=new Set();for(const coin of macdAlertCoins){if(!coin||!coin.symbol)continue;for(const tf of ['1m','3m','5m']){const value=oiuRsiValue(coin.symbol,tf);if(Number.isFinite(value)){const key=coin.symbol+'|'+tf;values[key]={rsi:value,time:Date.now()};symbols.add(coin.symbol);}}}return {symbols:[...symbols],values};};
  function oiuRsiValue(symbol,tf,period=14){
   const rows=(macdCandles.get(symbol+'|'+tf)||[]).filter(x=>Number(x[6])<Date.now()).sort((a,b)=>Number(a[0])-Number(b[0]));
   if(rows.length<=period)return null;
