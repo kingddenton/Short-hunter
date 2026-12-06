@@ -875,7 +875,7 @@ function bootstrapFullMarketMonitor(symbols){
  monitorSeedQueueRunning=true;
  (async()=>{let index=0;const workers=Array.from({length:6},async()=>{while(index<pending.length&&running&&generation===monitorSeedGeneration&&!rateLimited){const item=pending[index++];await seedFullMarketMonitorPair(item.symbol,item.tf,generation);}});await Promise.all(workers);monitorSeedQueueRunning=false;drawRSIMonitor();renderRsiMacdDashboardAlerts();$('fullMarketMonitorStatus').textContent='Full market: '+symbols.length+' volume-qualified USDT perpetuals · history seeded '+monitorSeeded.size+'/'+(symbols.length*RSI_MONITOR_TFS.length)+' timeframe feeds · live streams '+monitorWsOpen+'/'+monitorWs.size+'.';})();
 }
-window.__shortHunterGetBlueRsiSnapshot=()=>{const values={};const symbols=new Set();for(const tf of ['1m','3m','5m'])for(const [key,state] of rsiMonitorStates){if(!key.endsWith('|'+tf)||!state||!Number.isFinite(state.rsi))continue;const symbol=key.slice(0,-tf.length-1);symbols.add(symbol);values[key]={rsi:state.rsi,time:state.time||0};}return {symbols:[...symbols],values};};
+window.__shortHunterGetBlueRsiSnapshot=()=>{const values={};const symbols=new Set();for(const tf of ['1m','3m','5m']){for(const [key,state] of rsiMonitorStates){if(!key.endsWith('|'+tf)||!state||!Number.isFinite(Number(state.rsi)))continue;const symbol=key.slice(0,-tf.length-1);symbols.add(symbol);values[key]={rsi:Number(state.rsi),time:Number(state.time)||0};}const entries=rsiMonitorAlerts.get(tf);if(entries)for(const [symbol,item] of entries){if(!item||!Number.isFinite(Number(item.rsi)))continue;const key=symbol+'|'+tf;if(!values[key])values[key]={rsi:Number(item.rsi),time:Number(item.alertedAt)||0};symbols.add(symbol);}}return {symbols:[...symbols],values};};
 function cacheKlineEvent(k,fullMarketOnly=false){
  if(!k||!k.s||!k.i)return;const key=k.s+'|'+k.i;
  const row=[Number(k.t),Number(k.o),Number(k.h),Number(k.l),Number(k.c),Number(k.v),Number(k.T),Number(k.q),Number(k.n),Number(k.V),Number(k.Q),Number(k.B||0)];
@@ -2660,7 +2660,7 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
  const load=()=>{try{const x=JSON.parse(localStorage.getItem(STORE)||'{}');for(const tf of TFS)if(x.thresholds&&x.thresholds[tf]!==undefined)$('blueRsi'+tf+'Threshold').value=String(x.thresholds[tf]);if(x.mode)$('blueRsiCandleMode').value=x.mode==='live'?'live':'closed';}catch(e){}};
  function refreshUniverse(){
   rsiSnapshot=typeof window.__shortHunterGetBlueRsiSnapshot==='function'?window.__shortHunterGetBlueRsiSnapshot():{symbols:[],values:{}};
-  universe=(rsiSnapshot.symbols||[]).slice().sort();
+  universe=[...new Set(Object.keys(rsiSnapshot.values||{}).map(key=>key.slice(0,key.lastIndexOf('|'))))].sort();
   lastCacheCheck=Date.now();
  }
  function cacheRows(symbol,tf){if(!(candleCache instanceof Map))return [];const rows=candleCache.get(symbol+'|'+tf);return Array.isArray(rows)?rows.slice().sort((a,b)=>Number(a[0])-Number(b[0])):[];}
@@ -2689,7 +2689,7 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
   lastQualifyingKeys=new Set(qualifying.keys());const rows=[...alertRecords.values()].sort((a,b)=>b.value-a.value);
   $('blueRsiCount').textContent=String(rows.length);
   $('blueRsiAlerts').innerHTML=rows.length?rows.map(x=>{const volume=rolling15mQuoteVolume(x.symbol);return '<div class="oiu-red-macd-row rsi83-alert"><strong>'+x.symbol+'</strong><span class="blue-rsi-tf">'+x.tf+'</span><span class="oiu-red-macd-value">'+x.value.toFixed(1)+'</span><span class="blue-rsi-volume">'+(Number.isFinite(volume)?Number(volume).toLocaleString('en-US',{maximumFractionDigits:2}):'—')+'</span></div>';}).join(''):'<div class="empty">No coins currently exceed their RSI thresholds</div>';
-  if(active)status(universe.length+' cached USDT perpetuals · using existing main-monitor RSI values · 0 additional RSI calculations or market-data requests');
+  if(active)status(universe.length+' USDT perpetuals with existing 1m/3m/5m RSI values · '+Object.keys(rsiSnapshot.values||{}).length+' timeframe values read · 0 additional RSI calculations or market-data requests');
  }
  function queueRender(){if(renderTimer!==null)return;renderTimer=setTimeout(()=>{renderTimer=null;render();},250);}
  function start(){if(active)return;armHighAlarmAudio();active=true;refreshUniverse();status('Blue Alert connected to existing local candle data');render();if(!window.__shortHunterBlueRsiCacheListener){window.__shortHunterBlueRsiCacheListener=true;document.addEventListener('visibilitychange',queueRender);} }
