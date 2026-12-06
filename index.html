@@ -886,29 +886,20 @@ function bootstrapFullMarketMonitor(symbols){
 }
 window.__shortHunterGetBlueRsiSnapshot=()=>{
  const values={},symbols=new Set();
- // Prefer the monitor's published RSI state, then fill gaps from candles already
- // held in the shared in-memory cache. This is read-only and performs no requests.
- for(const tf of RSI_MONITOR_TFS){
-  for(const [key,state] of rsiMonitorStates){
-   if(!key.endsWith('|'+tf)||!state||!Number.isFinite(Number(state.rsi)))continue;
-   const symbol=key.slice(0,-tf.length-1);symbols.add(symbol);values[key]={rsi:Number(state.rsi),time:Number(state.time)||0};
-  }
-  const entries=rsiMonitorAlerts.get(tf);
-  if(entries)for(const [symbol,item] of entries){
-   if(!item||!Number.isFinite(Number(item.rsi)))continue;
-   const key=symbol+'|'+tf;if(!values[key])values[key]={rsi:Number(item.rsi),time:Number(item.alertedAt)||0};symbols.add(symbol);
-  }
+ // Expose only RSI values already published by the existing RSI monitor.
+ for(const [key,state] of rsiMonitorStates){
+  if(!state||!Number.isFinite(Number(state.rsi)))continue;
+  values[key]={rsi:Number(state.rsi),time:Number(state.time)||0};
+  const split=key.lastIndexOf('|');if(split>0)symbols.add(key.slice(0,split));
  }
- if(candleCache instanceof Map){
-  for(const [key,rows] of candleCache){
-   const split=key.lastIndexOf('|');if(split<1||!Array.isArray(rows))continue;
-   const symbol=key.slice(0,split),tf=key.slice(split+1);if(!['1m','3m','5m','15m'].includes(tf)||values[key])continue;
-   const useLive=(tf==='3m'||tf==='5m'||operationMode==='live');
-   const usable=rows.filter(row=>useLive||Number(row[6])<Date.now());
-   if(usable.length<16)continue;
-   const candles=usable.map(row=>({openTime:Number(row[0]),closeTime:Number(row[6]),h:Number(row[2]),l:Number(row[3]),c:Number(row[4])}));
-   const series=calculateRsiSeries(candles,14),index=series.length-1,rsi=series[index];
-   if(Number.isFinite(rsi)){values[key]={rsi,time:Number(candles[index].closeTime)||Date.now()};symbols.add(symbol);}
+ // Existing RSI monitor alert entries are also already-computed RSI readings.
+ for(const tf of RSI_MONITOR_TFS){
+  const entries=rsiMonitorAlerts.get(tf);if(!entries)continue;
+  for(const [symbol,item] of entries){
+   if(!item||!Number.isFinite(Number(item.rsi)))continue;
+   const key=symbol+'|'+tf;
+   if(!values[key])values[key]={rsi:Number(item.rsi),time:Number(item.alertedAt)||0};
+   symbols.add(symbol);
   }
  }
  return {symbols:[...symbols],values};
@@ -2126,27 +2117,17 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
    <div class="oiu-red-macd-filter"><label class="note" for="oiuRedMacd5mRsi">5m RSI min</label><input id="oiuRedMacd5mRsi" type="number" min="0" max="100" step="0.1" value="55"></div>
    <div class="oiu-red-macd-filter"><label class="note" for="oiuRedMacd15mRsi">15m RSI min</label><input id="oiuRedMacd15mRsi" type="number" min="0" max="100" step="0.1" value="55"></div>
   </div>
-  <div class="blue-rsi-threshold-panel">
-   <h3>BLUE ALERT RSI THRESHOLDS</h3>
-   <div class="blue-rsi-thresholds">
-    <div class="blue-rsi-threshold"><label for="blueRsi1mThreshold">1m RSI &gt;</label><input id="blueRsi1mThreshold" type="number" min="0" max="100" step="0.1" value="90"></div>
-    <div class="blue-rsi-threshold"><label for="blueRsi3mThreshold">3m RSI &gt;</label><input id="blueRsi3mThreshold" type="number" min="0" max="100" step="0.1" value="83"></div>
-    <div class="blue-rsi-threshold"><label for="blueRsi5mThreshold">5m RSI &gt;</label><input id="blueRsi5mThreshold" type="number" min="0" max="100" step="0.1" value="83"></div>
-    <div class="blue-rsi-threshold"><label for="blueRsi15mThreshold">15m RSI &gt;</label><input id="blueRsi15mThreshold" type="number" min="0" max="100" step="0.1" value="83"></div>
-   </div>
-   <div class="note">Blue Alert checks 1m, 3m, 5m and 15m RSI against independent editable thresholds, using the existing full-market RSI monitor.</div>
-  </div>
   <div class="purple-rsi-threshold-panel">
-   <h3>PURPLE ALERT RSI THRESHOLDS</h3>
+   <h3>RSI ALERT THRESHOLDS</h3>
    <div class="blue-rsi-thresholds">
     <div class="blue-rsi-threshold"><label for="purpleRsi1mThreshold">1m RSI &gt;</label><input id="purpleRsi1mThreshold" type="number" min="0" max="100" step="0.1" value="90"></div>
     <div class="blue-rsi-threshold"><label for="purpleRsi3mThreshold">3m RSI &gt;</label><input id="purpleRsi3mThreshold" type="number" min="0" max="100" step="0.1" value="83"></div>
     <div class="blue-rsi-threshold"><label for="purpleRsi5mThreshold">5m RSI &gt;</label><input id="purpleRsi5mThreshold" type="number" min="0" max="100" step="0.1" value="83"></div>
    </div>
-   <div class="note">Purple Alert independently checks existing 1m, 3m and 5m RSI readings. Any one timeframe can trigger an alert.</div>
+   <div class="note">Filters existing 1m, 3m and 5m RSI readings only. Any timeframe can qualify a coin.</div>
   </div>
   <div class="oiu-red-macd-controls">
-   <span class="note">Blue and Purple share this alert box · existing RSI data only · no extra Binance requests</span><button id="blueRsiRefresh" type="button" class="small-btn">Refresh</button><button id="blueRsiClear" type="button" class="small-btn">Clear</button>
+   <span class="note">One RSI filter · existing RSI readings only · no calculations or extra Binance requests</span><button id="blueRsiRefresh" type="button" class="small-btn">Refresh</button><button id="blueRsiClear" type="button" class="small-btn">Clear</button>
    <span class="note" id="blueRsiStatus">Connected to shared RSI engine · stopped</span>
   </div>
   <div class="oiu-volume-alert-settings">
@@ -2158,7 +2139,7 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
   <div class="oiu-red-macd-panels">
    <div class="oiu-red-macd-column"><div class="oiu-red-macd-card"><h3>5m RED MACD <span class="status" id="oiuRedMacd5mCount">0</span></h3><div class="oiu-red-macd-list" id="oiuRedMacd5m"><div class="empty">Waiting for candle data</div></div></div></div>
    <div class="oiu-red-macd-column"><div class="oiu-red-macd-card"><h3>15m RED MACD <span class="status" id="oiuRedMacd15mCount">0</span></h3><div class="oiu-red-macd-list" id="oiuRedMacd15m"><div class="empty">Waiting for candle data</div></div></div></div>
-   <div class="oiu-red-macd-column" id="blueRsiColumn"><div class="oiu-red-macd-card" style="border-color:#357bd1"><h3 style="color:#c69aff">BLUE / PURPLE RSI ALERTS <span class="status" id="blueRsiCount">0</span></h3><div class="oiu-red-macd-list" id="blueRsiAlerts"><div class="empty">Waiting for existing RSI readings</div></div></div></div>
+   <div class="oiu-red-macd-column" id="blueRsiColumn"><div class="oiu-red-macd-card" style="border-color:#357bd1"><h3 style="color:#c69aff">RSI THRESHOLD ALERTS <span class="status" id="blueRsiCount">0</span></h3><div class="oiu-red-macd-list" id="blueRsiAlerts"><div class="empty">Waiting for existing RSI readings</div></div></div></div>
    <div class="oiu-red-macd-column"><div class="oiu-red-macd-card oiu-volume-alert-card"><h3>VOLUME EXPANSION / CONTRACTION FILTER <span class="status" id="oiuVolumeAlertCount">0</span></h3><div class="oiu-red-macd-list" id="oiuVolumeAlerts"><div class="empty">Waiting for volume data</div></div></div></div>
   </div>
  </div>
@@ -2700,71 +2681,35 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
 </script>
 <script>
 (()=>{
- // Blue RSI consumes the existing Short Hunter candle cache read-only.
- // It owns alert qualification and presentation, but creates no market-data feeds or REST requests.
- const $=id=>document.getElementById(id),TFS=['1m','3m','5m','15m'],PURPLE_TFS=['1m','3m','5m'],STORE='shortHunterBlueRsiIndependent_v1',PURPLE_STORE='shortHunterPurpleRsi_v1';
- const candleCache=window.__shortHunterCandleCache;let active=false,universe=[],renderTimer=null,lastCacheCheck=0,rsiSnapshot={symbols:[],values:{}};
- const alertRecords=new Map(),expiredWhileQualified=new Set(),highAlarmCandles=new Map();
- const purpleAlertRecords=new Map(),purpleExpiredWhileQualified=new Set();
- const alertRetentionMs=5*60*1000;
- let lastQualifyingKeys=new Set(),purpleLastQualifyingKeys=new Set(),audioContext=null;
+ // Simple threshold filter over RSI values already published by the existing monitor.
+ const $=id=>document.getElementById(id),TFS=['1m','3m','5m'],STORE='shortHunterRsiThresholdFilter_v1';
+ let active=true,renderTimer=null;
  const status=msg=>{const el=$('blueRsiStatus');if(el)el.textContent=msg;};
- const save=()=>{try{localStorage.setItem(STORE,JSON.stringify({thresholds:Object.fromEntries(TFS.map(tf=>[tf,$('blueRsi'+tf+'Threshold').value]))}));}catch(e){}};
- const load=()=>{try{const x=JSON.parse(localStorage.getItem(STORE)||'{}');for(const tf of TFS)if(x.thresholds&&x.thresholds[tf]!==undefined)$('blueRsi'+tf+'Threshold').value=String(x.thresholds[tf]);}catch(e){}};
- const savePurple=()=>{try{localStorage.setItem(PURPLE_STORE,JSON.stringify({thresholds:Object.fromEntries(PURPLE_TFS.map(tf=>[tf,$('purpleRsi'+tf+'Threshold').value]))}));}catch(e){}};
- const loadPurple=()=>{try{const x=JSON.parse(localStorage.getItem(PURPLE_STORE)||'{}');for(const tf of PURPLE_TFS)if(x.thresholds&&x.thresholds[tf]!==undefined)$('purpleRsi'+tf+'Threshold').value=String(x.thresholds[tf]);}catch(e){}};
- function refreshUniverse(){
-  rsiSnapshot=typeof window.__shortHunterGetBlueRsiSnapshot==='function'?window.__shortHunterGetBlueRsiSnapshot():{symbols:[],values:{}};
-  universe=[...new Set(Object.keys(rsiSnapshot.values||{}).map(key=>key.slice(0,key.lastIndexOf('|'))))].sort();
-  lastCacheCheck=Date.now();
- }
- function cacheRows(symbol,tf){if(!(candleCache instanceof Map))return [];const rows=candleCache.get(symbol+'|'+tf);return Array.isArray(rows)?rows.slice().sort((a,b)=>Number(a[0])-Number(b[0])):[];}
- function rsi(symbol,tf){const item=rsiSnapshot.values&&rsiSnapshot.values[symbol+'|'+tf];return item&&Number.isFinite(item.rsi)?item.rsi:null;}
- function rolling5mQuoteVolume(symbol){const rows=cacheRows(symbol,'1m').filter(x=>Number(x[6])<Date.now()).slice(-5);if(rows.length<5)return null;return rows.reduce((sum,x)=>sum+(Number(x[7])||0),0);}
- function formatCompactVolume(value){const n=Number(value);if(!Number.isFinite(n))return '—';if(n>=1e9)return (n/1e9).toFixed(1).replace(/\.0$/,'')+'b';if(n>=1e6)return (n/1e6).toFixed(1).replace(/\.0$/,'')+'m';if(n>=1e3)return (n/1e3).toFixed(1).replace(/\.0$/,'')+'k';return String(Math.round(n));}
- function armHighAlarmAudio(){try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;if(!audioContext)audioContext=new C();if(audioContext.state==='suspended')audioContext.resume();return audioContext;}catch(e){return null;}}
- function playHighAlarm(){const ctx=armHighAlarmAudio();if(!ctx)return;const play=()=>{const start=ctx.currentTime;[880,660,880].forEach((hz,i)=>{const at=start+i*.22,o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.setValueAtTime(hz,at);g.gain.setValueAtTime(.0001,at);g.gain.exponentialRampToValueAtTime(.35,at+.02);g.gain.setValueAtTime(.35,at+.13);g.gain.exponentialRampToValueAtTime(.0001,at+.19);o.connect(g);g.connect(ctx.destination);o.start(at);o.stop(at+.2);});};if(ctx.state==='suspended')ctx.resume().then(play).catch(()=>{});else play();}
- function checkHighRsiAlarm(){if(!active)return;const hits=[];for(const tf of TFS)for(const symbol of universe){const value=rsi(symbol,tf);if(!Number.isFinite(value)||value<93)continue;const rows=cacheRows(symbol,tf),closed=operationMode==='closed',candle=rows[rows.length-(closed?2:1)]||rows[rows.length-1];const candleId=candle?Number(candle[0]):Math.floor((rsiSnapshot.values[symbol+'|'+tf].time||Date.now())/60000);const key=symbol+'|'+tf;if(highAlarmCandles.get(key)===candleId)continue;highAlarmCandles.set(key,candleId);hits.push({symbol,tf,value});}if(hits.length){playHighAlarm();const h=hits[0];status('RSI ≥ 93 ALARM · '+h.symbol+' · '+h.tf+' · '+h.value.toFixed(1)+(hits.length>1?' · +'+(hits.length-1)+' more':''));}}
+ const save=()=>{try{localStorage.setItem(STORE,JSON.stringify({thresholds:Object.fromEntries(TFS.map(tf=>[tf,$('purpleRsi'+tf+'Threshold').value]))}));}catch(e){}};
+ const load=()=>{try{const x=JSON.parse(localStorage.getItem(STORE)||'{}');for(const tf of TFS)if(x.thresholds&&x.thresholds[tf]!==undefined)$('purpleRsi'+tf+'Threshold').value=String(x.thresholds[tf]);}catch(e){}};
  function render(){
-  if(Date.now()-lastCacheCheck>1000)refreshUniverse();
-  const now=Date.now(),qualifying=new Map();
-  for(const tf of TFS){const threshold=Math.max(0,Math.min(100,Number($('blueRsi'+tf+'Threshold').value)||0));for(const symbol of universe){const item=rsiSnapshot.values&&rsiSnapshot.values[symbol+'|'+tf],value=item&&Number.isFinite(item.rsi)?item.rsi:null,key=symbol+'|'+tf;if(Number.isFinite(value)&&value>threshold)qualifying.set(key,{symbol,tf,value,time:Number(item.time)||now});}}
-  checkHighRsiAlarm();
-  const purpleQualifying=new Map();
-  for(const tf of PURPLE_TFS){const raw=Number($('purpleRsi'+tf+'Threshold').value),threshold=Number.isFinite(raw)?Math.max(0,Math.min(100,raw)):0;for(const symbol of universe){const item=rsiSnapshot.values&&rsiSnapshot.values[symbol+'|'+tf],value=item&&Number.isFinite(item.rsi)?item.rsi:null,key=symbol+'|'+tf;if(Number.isFinite(value)&&value>threshold)purpleQualifying.set(key,{symbol,tf,value,time:Number(item.time)||now});}}
-  // Purple is level-triggered: immediately alert on every existing qualifying RSI
-  // reading, even if it was already above threshold before this panel started.
-  // Keep the latest qualifying timeframe per symbol; no extra market-data requests.
-  const purpleLatest=new Map();
-  for(const [key,item] of purpleQualifying){const previous=purpleLatest.get(item.symbol);if(!previous||item.time>previous.item.time)purpleLatest.set(item.symbol,{key,item});}
-  for(const [symbol,{item}] of purpleLatest){
-   const existing=purpleAlertRecords.get(symbol);
-   if(!existing||existing.tf!==item.tf)purpleAlertRecords.set(symbol,{...item,createdAt:now,expiresAt:now+alertRetentionMs});
-   else{existing.value=item.value;existing.time=item.time;existing.expiresAt=now+alertRetentionMs;}
+  if(!active)return;
+  const snapshot=typeof window.__shortHunterGetBlueRsiSnapshot==='function'?window.__shortHunterGetBlueRsiSnapshot():{values:{}};
+  const values=snapshot.values||{},rows=[];
+  for(const [key,item] of Object.entries(values)){
+   const split=key.lastIndexOf('|');if(split<1)continue;
+   const symbol=key.slice(0,split),tf=key.slice(split+1);if(!TFS.includes(tf))continue;
+   const raw=$('purpleRsi'+tf+'Threshold').value,threshold=Number(raw);
+   if(raw.trim()===''||!Number.isFinite(threshold))continue;
+   const value=Number(item&&item.rsi);
+   if(Number.isFinite(value)&&value>threshold)rows.push({symbol,tf,value,time:Number(item.time)||0});
   }
-  for(const [symbol,record] of purpleAlertRecords)if(!purpleLatest.has(symbol)&&now>=record.expiresAt)purpleAlertRecords.delete(symbol);
-  purpleLastQualifyingKeys=new Set(purpleQualifying.keys());
-  for(const [symbol,record] of alertRecords){const key=symbol+'|'+record.tf;if(now>=record.expiresAt){alertRecords.delete(symbol);if(qualifying.has(key))expiredWhileQualified.add(key);}}
-  for(const key of [...expiredWhileQualified])if(!qualifying.has(key))expiredWhileQualified.delete(key);
-  const newlyQualified=[...qualifying.entries()].filter(([key])=>!lastQualifyingKeys.has(key)&&!expiredWhileQualified.has(key));
-  const latestBySymbol=new Map();
-  for(const [key,item] of newlyQualified){const previous=latestBySymbol.get(item.symbol);if(!previous||item.time>previous.item.time)latestBySymbol.set(item.symbol,{key,item});}
-  for(const [symbol,{key,item}] of latestBySymbol)alertRecords.set(symbol,{...item,createdAt:now,expiresAt:now+alertRetentionMs});
-  for(const [symbol,record] of alertRecords){const key=symbol+'|'+record.tf;if(qualifying.has(key)&&!expiredWhileQualified.has(key))record.value=qualifying.get(key).value;}
-  lastQualifyingKeys=new Set(qualifying.keys());const rows=[...alertRecords.values()].map(x=>({...x,alertType:'blue'})).concat([...purpleAlertRecords.values()].map(x=>({...x,alertType:'purple'}))).sort((a,b)=>b.createdAt-a.createdAt);
+  rows.sort((a,b)=>b.time-a.time||b.value-a.value);
   $('blueRsiCount').textContent=String(rows.length);
-  $('blueRsiAlerts').innerHTML=rows.length?rows.map(x=>{const volume=rolling5mQuoteVolume(x.symbol),purple=x.alertType==='purple';return '<div class="oiu-red-macd-row rsi83-alert '+(purple?'purple-rsi-alert':'blue-rsi-alert')+'"><strong>'+x.symbol+'</strong><span class="blue-rsi-tf">'+x.tf+'</span><span class="oiu-red-macd-value">'+x.value.toFixed(1)+'</span><span class="blue-rsi-volume">'+formatCompactVolume(volume)+'</span></div>';}).join(''):'<div class="empty">No Blue or Purple RSI alerts currently qualify</div>';
-  if(active)status(universe.length+' coins · Blue 1m/3m/5m/15m + Purple 1m/3m/5m · shared RSI data · no additional Binance requests');
+  $('blueRsiAlerts').innerHTML=rows.length?rows.map(x=>'<div class="oiu-red-macd-row rsi83-alert purple-rsi-alert"><strong>'+x.symbol+'</strong><span class="blue-rsi-tf">'+x.tf+'</span><span class="oiu-red-macd-value">'+x.value.toFixed(1)+'</span></div>').join(''):'<div class="empty">No existing RSI readings exceed the selected thresholds</div>';
+  status('Filtering existing RSI readings · '+Object.keys(values).length+' readings checked · no calculations or additional Binance requests');
  }
- function queueRender(){if(renderTimer!==null)return;renderTimer=setTimeout(()=>{renderTimer=null;render();},250);}
- function start(){if(active)return;armHighAlarmAudio();active=true;refreshUniverse();status('Blue Alert connected to shared full-market RSI data');render();if(!window.__shortHunterBlueRsiCacheListener){window.__shortHunterBlueRsiCacheListener=true;document.addEventListener('visibilitychange',queueRender);} }
- function stop(){active=false;if(renderTimer!==null)clearTimeout(renderTimer);renderTimer=null;status('Blue Alert stopped · shared market-data engine remains unchanged');}
- for(const tf of TFS)$('blueRsi'+tf+'Threshold').addEventListener('input',()=>{save();render();});
- for(const tf of PURPLE_TFS)$('purpleRsi'+tf+'Threshold').addEventListener('input',()=>{savePurple();render();});
- window.__shortHunterBlueRsi={start,stop,isActive:()=>active,refresh:()=>{refreshUniverse();render();},clear:()=>{stop();alertRecords.clear();expiredWhileQualified.clear();highAlarmCandles.clear();lastQualifyingKeys.clear();purpleAlertRecords.clear();purpleExpiredWhileQualified.clear();purpleLastQualifyingKeys.clear();render();status('Blue Alert records cleared · shared RSI data untouched');}};
- $('blueRsiRefresh').addEventListener('click',()=>{refreshUniverse();render();status('Blue Alert refreshed from existing local candle data');});
- $('blueRsiClear').addEventListener('click',()=>window.__shortHunterBlueRsi.clear());
- load();loadPurple();refreshUniverse();render();setInterval(()=>{if(active)render();},500);
+ function queueRender(){if(renderTimer!==null)return;renderTimer=setTimeout(()=>{renderTimer=null;render();},100);}
+ for(const tf of TFS)$('purpleRsi'+tf+'Threshold').addEventListener('input',()=>{save();render();});
+ $('blueRsiRefresh').addEventListener('click',render);
+ $('blueRsiClear').addEventListener('click',()=>{ $('blueRsiAlerts').innerHTML='<div class="empty">Display cleared · refresh to show qualifying existing readings</div>'; $('blueRsiCount').textContent='0';});
+ load();render();setInterval(queueRender,500);
+ window.__shortHunterRsiThresholdFilter={refresh:render,stop:()=>{active=false;},start:()=>{active=true;render();}};
 })();
 </script>>>
 
