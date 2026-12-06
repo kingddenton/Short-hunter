@@ -875,7 +875,7 @@ function bootstrapFullMarketMonitor(symbols){
  monitorSeedQueueRunning=true;
  (async()=>{let index=0;const workers=Array.from({length:6},async()=>{while(index<pending.length&&running&&generation===monitorSeedGeneration&&!rateLimited){const item=pending[index++];await seedFullMarketMonitorPair(item.symbol,item.tf,generation);}});await Promise.all(workers);monitorSeedQueueRunning=false;drawRSIMonitor();renderRsiMacdDashboardAlerts();$('fullMarketMonitorStatus').textContent='Full market: '+symbols.length+' volume-qualified USDT perpetuals · history seeded '+monitorSeeded.size+'/'+(symbols.length*RSI_MONITOR_TFS.length)+' timeframe feeds · live streams '+monitorWsOpen+'/'+monitorWs.size+'.';})();
 }
-window.__shortHunterGetRsiMonitorSymbols=()=>{const requiredBlueTfs=['1m','3m','5m'];const seededSymbols=new Set([...monitorSeeded].map(key=>key.split('|')[0]));return [...seededSymbols].filter(symbol=>requiredBlueTfs.every(tf=>monitorSeeded.has(symbol+'|'+tf)));};
+window.__shortHunterGetBlueRsiSnapshot=()=>{const values={};const symbols=new Set();for(const tf of ['1m','3m','5m'])for(const [key,state] of rsiMonitorStates){if(!key.endsWith('|'+tf)||!state||!Number.isFinite(state.rsi))continue;const symbol=key.slice(0,-tf.length-1);symbols.add(symbol);values[key]={rsi:state.rsi,time:state.time||0};}return {symbols:[...symbols],values};};
 function cacheKlineEvent(k,fullMarketOnly=false){
  if(!k||!k.s||!k.i)return;const key=k.s+'|'+k.i;
  const row=[Number(k.t),Number(k.o),Number(k.h),Number(k.l),Number(k.c),Number(k.v),Number(k.T),Number(k.q),Number(k.n),Number(k.V),Number(k.Q),Number(k.B||0)];
@@ -2650,8 +2650,7 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
  // Blue RSI consumes the existing Short Hunter candle cache read-only.
  // It owns alert qualification and presentation, but creates no market-data feeds or REST requests.
  const $=id=>document.getElementById(id),TFS=['1m','3m','5m'],PERIOD=14,STORE='shortHunterBlueRsiIndependent_v1';
- const candleCache=window.__shortHunterCandleCache;
- let active=false,universe=[],audioContext=null,renderTimer=null,lastCacheCheck=0;
+ let active=false,universe=[],audioContext=null,renderTimer=null,lastCacheCheck=0,rsiSnapshot={symbols:[],values:{}};
  const highAlarmCandles=new Map(),alertRecords=new Map(),expiredWhileQualified=new Set();
  const alertRetentionMs=5*60*1000,HIGH_ALARM_RSI=93;
  let lastQualifyingKeys=new Set();
@@ -2659,33 +2658,16 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
  const status=msg=>{const el=$('blueRsiStatus');if(el)el.textContent=msg;};
  const save=()=>{try{localStorage.setItem(STORE,JSON.stringify({thresholds:Object.fromEntries(TFS.map(tf=>[tf,$('blueRsi'+tf+'Threshold').value])),mode:$('blueRsiCandleMode').value}));}catch(e){}};
  const load=()=>{try{const x=JSON.parse(localStorage.getItem(STORE)||'{}');for(const tf of TFS)if(x.thresholds&&x.thresholds[tf]!==undefined)$('blueRsi'+tf+'Threshold').value=String(x.thresholds[tf]);if(x.mode)$('blueRsiCandleMode').value=x.mode==='live'?'live':'closed';}catch(e){}};
- function cacheRows(symbol,tf){
-  if(!(candleCache instanceof Map))return [];
-  const rows=candleCache.get(symbol+'|'+tf);
-  return Array.isArray(rows)?rows.slice().sort((a,b)=>Number(a[0])-Number(b[0])):[];
- }
  function refreshUniverse(){
-  if(!(candleCache instanceof Map)){universe=[];status('Waiting for the existing Short Hunter candle cache');return;}
-  const symbols=typeof window.__shortHunterGetRsiMonitorSymbols==='function'?window.__shortHunterGetRsiMonitorSymbols():[];
-  universe=symbols.filter(symbol=>TFS.every(tf=>cacheRows(symbol,tf).length>PERIOD)).sort();
+  rsiSnapshot=typeof window.__shortHunterGetBlueRsiSnapshot==='function'?window.__shortHunterGetBlueRsiSnapshot():{symbols:[],values:{}};
+  universe=(rsiSnapshot.symbols||[]).slice().sort();
   lastCacheCheck=Date.now();
  }
- function rsi(symbol,tf,forceLive=false){
-  const rows=cacheRows(symbol,tf);
-  const useLive=forceLive||$('blueRsiCandleMode').value==='live';
-  const valid=useLive?rows:rows.filter(x=>Number(x[6])<Date.now());
-  if(valid.length<=PERIOD)return null;
-  let gain=0,loss=0;
-  for(let i=1;i<=PERIOD;i++){const d=Number(valid[i][4])-Number(valid[i-1][4]);if(d>0)gain+=d;else loss-=d;}
-  let ag=gain/PERIOD,al=loss/PERIOD;
-  for(let i=PERIOD+1;i<valid.length;i++){const d=Number(valid[i][4])-Number(valid[i-1][4]);ag=(ag*(PERIOD-1)+Math.max(0,d))/PERIOD;al=(al*(PERIOD-1)+Math.max(0,-d))/PERIOD;}
-  return al===0?100:100-100/(1+ag/al);
+ function rsi(symbol,tf){
+  const item=rsiSnapshot.values&&rsiSnapshot.values[symbol+'|'+tf];
+  return item&&Number.isFinite(item.rsi)?item.rsi:null;
  }
- function rolling15mQuoteVolume(symbol){
-  const rows=cacheRows(symbol,'3m').filter(x=>Number(x[6])<Date.now()).slice(-5);
-  if(rows.length<5)return null;
-  return rows.reduce((sum,x)=>sum+(Number(x[7])||0),0);
- }
+ function rolling15mQuoteVolume(symbol){return null;}
  function armHighAlarmAudio(){
   try{const AudioCtor=window.AudioContext||window.webkitAudioContext;if(!AudioCtor){$('blueRsiHighAlarmStatus').textContent='RSI > 93 LIVE HIGH ALARM · audio unavailable in this browser';return;}if(!audioContext)audioContext=new AudioCtor();if(audioContext.state==='suspended')audioContext.resume();$('blueRsiHighAlarmStatus').textContent='RSI > 93 LIVE HIGH ALARM · audio armed';}
   catch(e){$('blueRsiHighAlarmStatus').textContent='RSI > 93 LIVE HIGH ALARM · audio could not start';}
@@ -2696,11 +2678,11 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
  }
  function checkHighAlarm(){
   if(!active)return;const newly=[];
-  for(const tf of TFS)for(const symbol of universe){const rows=cacheRows(symbol,tf),live=rows[rows.length-1];if(!live||Number(live[6])<Date.now())continue;const value=rsi(symbol,tf,true);if(!Number.isFinite(value)||value<=HIGH_ALARM_RSI)continue;const open=Number(live[0]),key=symbol+'|'+tf;if(highAlarmCandles.get(key)===open)continue;highAlarmCandles.set(key,open);newly.push({symbol,tf,value});}
+  for(const tf of TFS)for(const symbol of universe){const rows=cacheRows(symbol,tf),live=rows[rows.length-1];const value=rsi(symbol,tf);if(!Number.isFinite(value)||value<=HIGH_ALARM_RSI)continue;const open=Number(live[0]),key=symbol+'|'+tf;if(highAlarmCandles.get(key)===open)continue;highAlarmCandles.set(key,open);newly.push({symbol,tf,value});}
   if(newly.length){playHighAlarm();const first=newly[0],more=newly.length>1?' +'+(newly.length-1)+' more':'';$('blueRsiHighAlarmStatus').textContent='HIGH ALARM · '+first.symbol+' · '+first.tf+' RSI '+first.value.toFixed(1)+more+' · '+stamp(Date.now());}
  }
  function render(){
-  if(Date.now()-lastCacheCheck>5000)refreshUniverse();
+  if(Date.now()-lastCacheCheck>1000)refreshUniverse();
   checkHighAlarm();const now=Date.now(),qualifying=new Map();
   for(const tf of TFS){const threshold=Math.max(0,Math.min(100,Number($('blueRsi'+tf+'Threshold').value)||0));for(const symbol of universe){const value=rsi(symbol,tf),key=symbol+'|'+tf;if(Number.isFinite(value)&&value>threshold)qualifying.set(key,{symbol,tf,value});}}
   for(const [symbol,record] of alertRecords){const key=symbol+'|'+record.tf;if(now>=record.expiresAt){alertRecords.delete(symbol);if(qualifying.has(key))expiredWhileQualified.add(key);}}
@@ -2709,7 +2691,7 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
   lastQualifyingKeys=new Set(qualifying.keys());const rows=[...alertRecords.values()].sort((a,b)=>b.value-a.value);
   $('blueRsiCount').textContent=String(rows.length);
   $('blueRsiAlerts').innerHTML=rows.length?rows.map(x=>{const volume=rolling15mQuoteVolume(x.symbol);return '<div class="oiu-red-macd-row rsi83-alert"><strong>'+x.symbol+'</strong><span class="blue-rsi-tf">'+x.tf+'</span><span class="oiu-red-macd-value">'+x.value.toFixed(1)+'</span><span class="blue-rsi-volume">'+(Number.isFinite(volume)?Number(volume).toLocaleString('en-US',{maximumFractionDigits:2}):'—')+'</span></div>';}).join(''):'<div class="empty">No coins currently exceed their RSI thresholds</div>';
-  if(active)status(universe.length+' cached USDT perpetuals · reading existing 1m/3m/5m candles · 0 Blue Alert market-data requests');
+  if(active)status(universe.length+' cached USDT perpetuals · using existing main-monitor RSI values · 0 additional RSI calculations or market-data requests');
  }
  function queueRender(){if(renderTimer!==null)return;renderTimer=setTimeout(()=>{renderTimer=null;render();},250);}
  function start(){if(active)return;armHighAlarmAudio();active=true;refreshUniverse();status('Blue Alert connected to existing local candle data');render();if(!window.__shortHunterBlueRsiCacheListener){window.__shortHunterBlueRsiCacheListener=true;document.addEventListener('visibilitychange',queueRender);} }
