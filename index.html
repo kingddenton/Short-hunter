@@ -491,7 +491,29 @@ const seen=new Set();
 let scanStats=Object.fromEntries(TFS.map(tf=>[tf,{checked:0,errors:0,baselines:0,candles:0,lastClose:null}]));
 let recentErrors=[];
 let marketChanges=new Map();
-const candleCache=new Map();
+const candleCache=window.__shortHunterCandleCache||(window.__shortHunterCandleCache=new Map());
+const sharedRestCache=window.__shortHunterRestCache||(window.__shortHunterRestCache=new Map());
+const sharedRestFlights=window.__shortHunterRestFlights||(window.__shortHunterRestFlights=new Map());
+function sharedRestTtl(url){
+ if(url.includes('/exchangeInfo'))return 30*60*1000;
+ if(url.includes('/ticker/24hr')||url.includes('/premiumIndex'))return 3000;
+ if(url.includes('/openInterestHist'))return 5*60*1000;
+ if(url.includes('/openInterest?'))return 5000;
+ if(url.includes('/klines?'))return 15000;
+ return 2000;
+}
+async function sharedBinanceJson(url){
+ const now=Date.now(),ttl=sharedRestTtl(url),cached=sharedRestCache.get(url);
+ if(cached&&now-cached.time<ttl)return cached.value;
+ const pending=sharedRestFlights.get(url);if(pending)return pending;
+ const request=(async()=>{
+  const response=await fetch(url,{cache:'no-store'});
+  if(!response.ok){const error=new Error('Binance HTTP '+response.status);error.status=response.status;error.retryAfter=Math.max(1,Number(response.headers.get('Retry-After'))||(response.status===418?120:60));throw error;}
+  const value=await response.json();sharedRestCache.set(url,{time:Date.now(),value});return value;
+ })();
+ sharedRestFlights.set(url,request);
+ try{return await request;}finally{if(sharedRestFlights.get(url)===request)sharedRestFlights.delete(url);}
+}
 function intervalMs(tf){return ({'1m':60000,'3m':180000,'5m':300000,'15m':900000,'30m':1800000,'1h':3600000,'2h':7200000,'4h':14400000})[tf]||60000;}
 const candleWsFresh=new Map();
 const coreWs=new Map();
@@ -1210,15 +1232,10 @@ function drawRSIMonitor(){
 }
 async function getJson(url){
  performance.restRequests++;
- const response=await fetch(url,{cache:'no-store'});
- if(!response.ok){
-  const error=new Error('Binance HTTP '+response.status);
-  error.status=response.status;
-  error.retryAfter=Math.max(1,Number(response.headers.get('Retry-After'))||(response.status===418?120:60));
-  if(response.status===418||response.status===429){rateLimited=true;rateLimitUntil=Math.max(rateLimitUntil,Date.now()+error.retryAfter*1000);}
+ try{return await sharedBinanceJson(url);}catch(error){
+  if(error.status===418||error.status===429){rateLimited=true;rateLimitUntil=Math.max(rateLimitUntil,Date.now()+(error.retryAfter||60)*1000);}
   throw error;
  }
- return response.json();
 }
 async function getUniverse(){
  const [tickers,info]=await Promise.all([
@@ -1845,7 +1862,7 @@ updateUniverseControls();
  const fmt=n=>Number(n).toLocaleString('en-US',{maximumFractionDigits:2});
  const pct=n=>(n>=0?'+':'')+n.toFixed(2)+'%';
  const stamp=t=>new Date(t).toLocaleString();
- async function get(url){const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw new Error('Binance HTTP '+r.status+' · '+url);return r.json();}
+ async function get(url){return sharedBinanceJson(url);}
  async function scan(){
   if(busy)return;
   busy=true;
@@ -2066,7 +2083,7 @@ updateUniverseControls();
  const fmt=n=>Number(n).toLocaleString('en-US',{maximumFractionDigits:2});
  const pct=n=>(n>=0?'+':'')+n.toFixed(2)+'%';
  const stamp=t=>new Date(t).toLocaleTimeString();
- const get=async url=>{const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw new Error('Binance HTTP '+r.status);return r.json();};
+ const get=async url=>sharedBinanceJson(url);
  // Observation-only rolling quote volume from Binance aggregate trades; 1-second buckets.
   function renderVolumeDiagnostic(){
    const planned=Math.ceil(volumeDiagSymbols.length/100),state=$('oiuVolumeState');
