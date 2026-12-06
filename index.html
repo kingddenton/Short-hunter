@@ -2295,7 +2295,7 @@ updateUniverseControls();
     (selected.has(tf)?'<div class="oiu-macd-side" style="flex:1 1 auto;min-height:0;overflow:auto">'+(!boundsValid?'<div class="empty">Set a valid RSI range from 0 to 100</div>':(html||'<div class="empty">No coins match '+(filterMode==='colour'?'colour / RSI filter':'RSI range')+' '+minValue+'–'+maxValue+'</div>'))+(pending?'<div class="empty">'+pending+' coins awaiting RSI candle history</div>':'')+'</div>':'<div class="empty">Timeframe disabled</div>');
   }
   const diag=$('oiuMacdStatus');
-  if(diag)diag.textContent='RSI(14) · Binance candle WebSocket · '+macdSocketOpen+'/'+macdSockets.size+' connections · history seeded '+macdSeeded.size+' · last candle '+(macdUpdatedAt?stamp(macdUpdatedAt):'waiting')+' · '+macdErrors+' candle seed errors';
+  if(diag){const shared=sharedKlineStats('oiuMacd'),open=shared.streams?shared.open:0,total=shared.streams?shared.connections:0;diag.textContent='RSI(14) · shared Binance candle WebSocket · '+open+'/'+total+' connections · history seeded '+macdSeeded.size+' · last candle '+(macdUpdatedAt?stamp(macdUpdatedAt):'waiting')+' · '+macdErrors+' candle seed errors';}
   renderCoinRejectionDiagnostic(rejectionRows);
   renderMacdUniverseDiagnostic();
   renderRedMacdMonitor();
