@@ -2626,7 +2626,7 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
  const TFS=['1m','3m','5m'],MIN_VOL=2000000,PERIOD=14,STORE='shortHunterBlueRsiIndependent_v1';
  let active=false,generation=0,universeAt=0,universe=[],sockets=new Map(),retry=new Map(),socketOpen=0,messageCount=0,reconnects=0,lastMessage=0,seeded=new Set(),seedFlights=new Set(),loop=null,universeKey='',renderTimer=null,audioContext=null;
  const candles=window.__shortHunterCandleCache||(window.__shortHunterCandleCache=new Map()),liveRows=new Map(),highAlarmCandles=new Map();
- const alertRetentionMs=5*60*1000,alertRecords=new Map(),expiredWhileQualified=new Set();
+ const alertRetentionMs=5*60*1000,alertRecords=new Map(),expiredWhileQualified=new Set();let lastQualifyingKeys=new Set();
  const HIGH_ALARM_RSI=93;
  const stamp=t=>new Date(t).toLocaleTimeString();
  const status=(msg)=>{const el=$('blueRsiStatus');if(el)el.textContent=msg;};
@@ -2692,16 +2692,20 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
   for(const tf of TFS){const threshold=Math.max(0,Math.min(100,Number($('blueRsi'+tf+'Threshold').value)||0));
    for(const coin of universe){const value=rsi(coin.symbol,tf),key=coin.symbol+'|'+tf;if(Number.isFinite(value)&&value>threshold)qualifying.set(key,{symbol:coin.symbol,tf,value});}
   }
-  for(const [key,record] of alertRecords){
-   if(now>=record.expiresAt){alertRecords.delete(key);if(qualifying.has(key))expiredWhileQualified.add(key);}
+  for(const [symbol,record] of alertRecords){
+   const recordKey=symbol+'|'+record.tf;
+   if(now>=record.expiresAt){alertRecords.delete(symbol);if(qualifying.has(recordKey))expiredWhileQualified.add(recordKey);}
   }
   for(const key of [...expiredWhileQualified])if(!qualifying.has(key))expiredWhileQualified.delete(key);
   for(const [key,item] of qualifying){
    if(expiredWhileQualified.has(key))continue;
-   const existing=alertRecords.get(key);
-   if(existing){existing.value=item.value;}
-   else alertRecords.set(key,{...item,createdAt:now,expiresAt:now+alertRetentionMs});
+   const existing=alertRecords.get(item.symbol);
+   if(!lastQualifyingKeys.has(key)){
+    // A newly qualifying timeframe replaces the coin's previous alert; only the latest alert per coin is shown.
+    alertRecords.set(item.symbol,{...item,createdAt:now,expiresAt:now+alertRetentionMs});
+   }else if(existing&&existing.tf===item.tf){existing.value=item.value;}
   }
+  lastQualifyingKeys=new Set(qualifying.keys());
   const rows=[...alertRecords.values()];
   rows.sort((a,b)=>b.value-a.value);
   $('blueRsiCount').textContent=String(rows.length);
@@ -2752,7 +2756,7 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
  function start(){if(active)return;armHighAlarmAudio();active=true;status('Starting independent RSI universe…');cycle();}
  for(const tf of TFS)$('blueRsi'+tf+'Threshold').addEventListener('input',()=>{save();render();});
  $('blueRsiCandleMode').addEventListener('change',()=>{save();render();});
- window.__shortHunterBlueRsi={start,stop,isActive:()=>active,refresh:()=>{if(active){universeAt=0;cycle();}},clear:()=>{const wasActive=active;stop();universe=[];universeAt=0;universeKey='';candles.clear();liveRows.clear();seeded.clear();seedFlights.clear();highAlarmCandles.clear();render();status('Blue RSI engine cleared');$('blueRsiHighAlarmStatus').textContent='RSI > 93 LIVE HIGH ALARM · arms when main scanner starts';if(wasActive)start();}};
+ window.__shortHunterBlueRsi={start,stop,isActive:()=>active,refresh:()=>{if(active){universeAt=0;cycle();}},clear:()=>{const wasActive=active;stop();universe=[];universeAt=0;universeKey='';candles.clear();liveRows.clear();seeded.clear();seedFlights.clear();highAlarmCandles.clear();alertRecords.clear();expiredWhileQualified.clear();lastQualifyingKeys.clear();render();status('Blue RSI engine cleared');$('blueRsiHighAlarmStatus').textContent='RSI > 93 LIVE HIGH ALARM · arms when main scanner starts';if(wasActive)start();}};
  $('blueRsiRefresh').addEventListener('click',()=>{if(active){universeAt=0;cycle();}else status('Start the main scanner to refresh Blue RSI data');});
  $('blueRsiClear').addEventListener('click',()=>window.__shortHunterBlueRsi.clear());
  load();render();setInterval(()=>{if(active)render();},1500);
