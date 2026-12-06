@@ -499,7 +499,7 @@ function sharedRestTtl(url){
  if(url.includes('/exchangeInfo'))return 30*60*1000;
  if(url.includes('/ticker/24hr')||url.includes('/premiumIndex'))return 5000;
  if(url.includes('/openInterestHist'))return 5*60*1000;
- if(url.includes('/openInterest?'))return 5000;
+ if(url.includes('/openInterest?'))return 10000;
  if(url.includes('/klines?'))return 15000;
  return 2000;
 }
