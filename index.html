@@ -2704,12 +2704,17 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
   checkHighRsiAlarm();
   const purpleQualifying=new Map();
   for(const tf of PURPLE_TFS){const raw=Number($('purpleRsi'+tf+'Threshold').value),threshold=Number.isFinite(raw)?Math.max(0,Math.min(100,raw)):0;for(const symbol of universe){const item=rsiSnapshot.values&&rsiSnapshot.values[symbol+'|'+tf],value=item&&Number.isFinite(item.rsi)?item.rsi:null,key=symbol+'|'+tf;if(Number.isFinite(value)&&value>threshold)purpleQualifying.set(key,{symbol,tf,value,time:Number(item.time)||now});}}
-  for(const [symbol,record] of purpleAlertRecords){const key=symbol+'|'+record.tf;if(now>=record.expiresAt){purpleAlertRecords.delete(symbol);if(purpleQualifying.has(key))purpleExpiredWhileQualified.add(key);}}
-  for(const key of [...purpleExpiredWhileQualified])if(!purpleQualifying.has(key))purpleExpiredWhileQualified.delete(key);
-  const purpleNew=[...purpleQualifying.entries()].filter(([key])=>!purpleLastQualifyingKeys.has(key)&&!purpleExpiredWhileQualified.has(key)),purpleLatest=new Map();
-  for(const [key,item] of purpleNew){const previous=purpleLatest.get(item.symbol);if(!previous||item.time>previous.item.time)purpleLatest.set(item.symbol,{key,item});}
-  for(const [symbol,{item}] of purpleLatest)purpleAlertRecords.set(symbol,{...item,createdAt:now,expiresAt:now+alertRetentionMs});
-  for(const [symbol,record] of purpleAlertRecords){const key=symbol+'|'+record.tf;if(purpleQualifying.has(key)&&!purpleExpiredWhileQualified.has(key))record.value=purpleQualifying.get(key).value;}
+  // Purple is level-triggered: immediately alert on every existing qualifying RSI
+  // reading, even if it was already above threshold before this panel started.
+  // Keep the latest qualifying timeframe per symbol; no extra market-data requests.
+  const purpleLatest=new Map();
+  for(const [key,item] of purpleQualifying){const previous=purpleLatest.get(item.symbol);if(!previous||item.time>previous.item.time)purpleLatest.set(item.symbol,{key,item});}
+  for(const [symbol,{item}] of purpleLatest){
+   const existing=purpleAlertRecords.get(symbol);
+   if(!existing||existing.tf!==item.tf)purpleAlertRecords.set(symbol,{...item,createdAt:now,expiresAt:now+alertRetentionMs});
+   else{existing.value=item.value;existing.time=item.time;existing.expiresAt=now+alertRetentionMs;}
+  }
+  for(const [symbol,record] of purpleAlertRecords)if(!purpleLatest.has(symbol)&&now>=record.expiresAt)purpleAlertRecords.delete(symbol);
   purpleLastQualifyingKeys=new Set(purpleQualifying.keys());
   for(const [symbol,record] of alertRecords){const key=symbol+'|'+record.tf;if(now>=record.expiresAt){alertRecords.delete(symbol);if(qualifying.has(key))expiredWhileQualified.add(key);}}
   for(const key of [...expiredWhileQualified])if(!qualifying.has(key))expiredWhileQualified.delete(key);
