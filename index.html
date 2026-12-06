@@ -2049,7 +2049,7 @@ updateUniverseControls();
  </div>
  <div class="note" id="oiuFunnelExplanation">The funnel will populate after the next universe refresh.</div>
 </section>
- <section class="panel" style="margin-top:14px;padding:12px;border-color:#386b61"><div class="row" style="justify-content:space-between"><h3 style="font-size:15px;margin:0">POSITIVE 24H PRICE-CHANGE DIAGNOSTIC</h3><span class="status" id="oiuPriceChangeUniverseCount">0 coins</span></div><div class="note">Active USDT perpetual contracts with 24h price change strictly above the editable threshold and at least $2M 24h quote volume. This list shows price-change candidates separately from OI qualification.</div><div style="max-height:260px;overflow:auto"><table class="oiu-universe-table"><thead><tr><th>Coin</th><th>24h price change</th><th>24h quote volume</th></tr></thead><tbody id="oiuPriceChangeUniverseRows"><tr><td colspan="3" class="empty">Start the monitor to build the diagnostic.</td></tr></tbody></table></div></section><div class="row" style="justify-content:space-between;margin-top:18px"><h3 style="font-size:15px;margin:0">QUALIFYING 24H OI UNIVERSE</h3><span class="status" id="oiuUniverseCount">0 coins</span></div>
+ <section class="panel" style="margin-top:14px;padding:12px;border-color:#386b61"><div class="row" style="justify-content:space-between"><h3 style="font-size:15px;margin:0">POSITIVE 24H PRICE-CHANGE DIAGNOSTIC</h3><span class="status" id="oiuPriceChangeUniverseCount">0 coins</span></div><div class="note">Active USDT perpetual contracts with 24h price change strictly above the editable threshold and at least $2M 24h quote volume. This list shows price-change candidates separately from OI qualification.</div><div style="max-height:260px;overflow:auto"><table class="oiu-universe-table"><thead><tr><th>Coin</th><th>24h price change</th><th>24h quote volume</th><th>Rolling 5m volume</th><th>Rolling 15m volume</th></tr></thead><tbody id="oiuPriceChangeUniverseRows"><tr><td colspan="3" class="empty">Start the monitor to build the diagnostic.</td></tr></tbody></table></div></section><div class="row" style="justify-content:space-between;margin-top:18px"><h3 style="font-size:15px;margin:0">QUALIFYING 24H OI UNIVERSE</h3><span class="status" id="oiuUniverseCount">0 coins</span></div>
  <div style="overflow-x:auto"><table class="oiu-universe-table"><thead><tr><th>Coin</th><th>24h OI / price change</th><th>Live USD OI</th><th>Updated</th></tr></thead><tbody id="oiuUniverseRows"><tr><td colspan="4" class="empty">Start the monitor to build the universe.</td></tr></tbody></table></div>
 </section>
 </section>
@@ -2085,7 +2085,7 @@ updateUniverseControls();
   }
   async function seedVolumeHistory(symbols,generation){const seedNow=Date.now(),currentMinute=Math.floor(seedNow/60000)*60000;await mapLimit(symbols,20,async symbol=>{try{const candles=await get(BASE+'/fapi/v1/klines?symbol='+symbol+'&interval=1m&limit=31');if(generation!==volumeGeneration||!running)return;let x=volumeCandles.get(symbol);if(!x){x={buckets:new Map(),startedAt:seedNow,updatedAt:seedNow,lastTradeAt:0,seeded:false,reference:{}};volumeCandles.set(symbol,x);}for(const k of candles){const open=Number(k[0]),close=Number(k[6]),quote=Number(k[7]);if(open<currentMinute&&open>=seedNow-30*60000&&Number.isFinite(quote))x.buckets.set(open,quote);}x.reference={};for(const mins of [5,15,30]){let total=0;for(const k of candles){const close=Number(k[6]),quote=Number(k[7]);if(close<seedNow&&close>=seedNow-mins*60000&&Number.isFinite(quote))total+=quote;}x.reference[mins]=total;}x.referenceAt=seedNow;x.seeded=true;x.updatedAt=Date.now();}catch(e){const x=volumeCandles.get(symbol);if(x)x.seeded=false;}});if(generation===volumeGeneration){$('oiuVolumeReferenceAt').textContent=stamp(seedNow);renderVolumeDiagnostic();}}
   function syncVolumeDiagnosticFeeds(symbols){const key=symbols.join(',');if(key===volumeSymbolsKey&&volumeSockets.size)return volumeSeedPromise;closeVolumeSockets();volumeRetry.clear();volumeCandles.clear();volumeSymbolsKey=key;volumeGeneration++;if(!symbols.length){volumeSeedPromise=Promise.resolve();renderVolumeDiagnostic();return volumeSeedPromise;}const gen=volumeGeneration;for(let i=0;i<symbols.length;i+=100)connectVolumeChunk(i/100,symbols.slice(i,i+100),gen);volumeSeedPromise=seedVolumeHistory(symbols,gen);renderVolumeDiagnostic();return volumeSeedPromise;}
-  setInterval(renderVolumeDiagnostic,1000);
+  setInterval(()=>{renderVolumeDiagnostic();renderPriceChangeUniverseDiagnostic();},1000);
   const enabledTFs=()=>[...document.querySelectorAll('#oiuTfSelectors input:checked')].map(x=>x.value);
  const mapLimit=async(items,limit,fn)=>{let i=0;await Promise.all(Array.from({length:Math.min(limit,items.length)},async()=>{while(i<items.length){const item=items[i++];await fn(item);}}));};
  function renderWsDiagnostic(){
@@ -2256,8 +2256,16 @@ updateUniverseControls();
  }
  function renderPriceChangeUniverseDiagnostic(){
   const count=$('oiuPriceChangeUniverseCount'),body=$('oiuPriceChangeUniverseRows');if(!count||!body)return;
+  const now=Date.now();
+  const rollingVolume=(symbol,mins)=>{
+   const x=volumeCandles.get(symbol);
+   if(!x||!x.seeded)return 'Loading';
+   let total=0;
+   for(const [sec,quote] of x.buckets)if(sec>=now-mins*60000)total+=quote;
+   return fmt(total);
+  };
   count.textContent=priceChangeUniverse.length+' coins';
-  body.innerHTML=priceChangeUniverse.length?priceChangeUniverse.map(x=>'<tr><td><strong>'+x.symbol+'</strong></td><td style="color:var(--green);font-weight:800">'+pct(x.change)+'</td><td>'+fmt(x.quoteVolume)+'</td></tr>').join(''):'<tr><td colspan="3" class="empty">No coins are currently above the 24h price-change threshold.</td></tr>';
+  body.innerHTML=priceChangeUniverse.length?priceChangeUniverse.map(x=>'<tr><td><strong>'+x.symbol+'</strong></td><td style="color:var(--green);font-weight:800">'+pct(x.change)+'</td><td>'+fmt(x.quoteVolume)+'</td><td>'+rollingVolume(x.symbol,5)+'</td><td>'+rollingVolume(x.symbol,15)+'</td></tr>').join(''):'<tr><td colspan="5" class="empty">No coins are currently above the 24h price-change threshold.</td></tr>';
  }
  function renderUniverse(){
   $('oiuUniverseCount').textContent=universe.length+' coins';
