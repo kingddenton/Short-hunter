@@ -2535,7 +2535,7 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
 
   $('oiuStatus').textContent='Universe updated · '+universe.length+' admitted · '+oiVolumeQualified.length+' OI + volume · '+priceVolumeQualified.length+' price-change + volume · '+symbols.length+' eligible USDT contracts · '+errors+' OI errors · '+stamp(Date.now());
  }
- function ema(values,period){const out=Array(values.length).fill(null),k=2/(period+1);let start=values.findIndex(v=>Number.isFinite(Number(v)));if(start<0)return out;let seed=0;for(let i=start;i<start+period;i++){const v=Number(values[i]);if(!Number.isFinite(v))return out;seed+=v;}let value=seed/period;out[start+period-1]=value;for(let i=start+period;i<values.length;i++){const v=Number(values[i]);if(!Number.isFinite(v))continue;value=v*k+value*(1-k);out[i]=value;}return out;}
+ function ema(values,period){const out=Array(values.length).fill(null),k=2/(period+1);let start=values.findIndex(v=>v!==null&&v!==undefined&&Number.isFinite(Number(v)));if(start<0)return out;let seed=0;for(let i=start;i<start+period;i++){const v=Number(values[i]);if(values[i]===null||values[i]===undefined||!Number.isFinite(v))return out;seed+=v;}let value=seed/period;out[start+period-1]=value;for(let i=start+period;i<values.length;i++){const v=Number(values[i]);if(values[i]===null||values[i]===undefined||!Number.isFinite(v))continue;value=v*k+value*(1-k);out[i]=value;}return out;}
  function calculateMacd(key){
   const rows=(macdCandles.get(key)||[]).filter(x=>Number(x[6])<Date.now()).sort((a,b)=>Number(a[0])-Number(b[0]));
   if(rows.length<35)return;
