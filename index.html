@@ -139,39 +139,6 @@ body .alert-entry > .alert-change.change-neutral{
 .blue-rsi-threshold label{white-space:nowrap}
 .blue-rsi-threshold input{width:68px;min-width:0;box-sizing:border-box;background:#0b1020;color:var(--text);border:1px solid #426b9d;border-radius:5px;padding:6px;font-size:13px}
 @media(max-width:700px){.blue-rsi-thresholds{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.blue-rsi-threshold{justify-content:space-between}.blue-rsi-threshold input{width:64px}}
-
-/* 24H OI acquisition-only mode: alert panels and indicator controls removed from view. */
-#oiUniversePanel #oiuMacdUniverseDiagnostic,
-#oiUniversePanel #oiuAlertSystemsPanel,
-#oiUniversePanel .oiu-red-macd,
-#oiUniversePanel .oiu-red-macd-panels,
-#oiUniversePanel #oiuAlertGrid,
-#oiUniversePanel #oiuMonitorCount,
-#oiUniversePanel #oiuMonitorRows,
-#oiUniversePanel #oiuRejectionDiagnostic,
-#oiUniversePanel #oiuTfSelectors,
-#oiUniversePanel #oiuRsiFilters,
-#oiUniversePanel #oiuRsiFilterMode,
-#oiUniversePanel #oiuRsiColourFilterSection,
-#oiUniversePanel #oiuRsiTfFilterSection,
-#oiUniversePanel #oiuMacdRequireOi,
-#oiUniversePanel #oiuRedMacdRequireOi,
-#oiUniversePanel #oiuMacdMaxDisplayMinutes,
-#oiUniversePanel #oiuBearishRsiThreshold,
-#oiUniversePanel #oiuBullishRsiThreshold,
-#oiUniversePanel #oiu15mMacdGateEnabled,
-#oiUniversePanel #oiuPriceChangeEnabled,
-#oiUniversePanel #oiuPriceChangePreset,
-#oiUniversePanel #oiuPriceChangeLimit,
-#oiUniversePanel #oiuMacdStatus {display:none!important}
-
-#oiUniversePanel label[for="oiuMacdMaxDisplayMinutes"],
-#oiUniversePanel label[for="oiuBearishRsiThreshold"],
-#oiUniversePanel label[for="oiuBullishRsiThreshold"],
-#oiUniversePanel label[for="oiuPriceChangePreset"],
-#oiUniversePanel label[for="oiuPriceChangeEnabled"],
-#oiUniversePanel label[for="oiuMacdDirectionFilter"] {display:none!important}
-#oiUniversePanel .oiu-controls > .status { }
 </style>
 </head>
 <body>
@@ -1941,6 +1908,108 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
 })();
 </script>
 
+<section class="panel" id="oiSurgePanel" style="margin:14px 0;border-color:#8a6538">
+ <div class="row" style="justify-content:space-between">
+  <h2 style="font-size:16px;margin:0">OI SURGE ALERTS · >10%</h2>
+  <span class="status" id="oiSurgeStatus">Ready · Live Binance OI + historical baseline</span>
+ </div>
+ <div class="row" style="margin:10px 0">
+  <label class="status" for="oiSurgeWindow">OI window</label>
+  <select id="oiSurgeWindow" style="background:#0b1020;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:8px">
+   <option value="30m">30 minutes</option><option value="1h">1 hour</option><option value="4h">4 hours</option><option value="24h" selected>24 hours</option>
+  </select>
+  <label class="status" for="oiSurgeThreshold">USD OI change above (%)</label>
+  <input id="oiSurgeThreshold" type="number" min="0" step="0.1" value="10" style="width:85px;background:#0b1020;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:8px">
+  <button type="button" class="primary" id="oiSurgeScanBtn">Scan OI now</button>
+ </div>
+ <div class="note">Current OI is fetched live from Binance. Each selected window is compared with a historical 5-minute OI snapshot at or just before the matching time. USD OI now = live open-interest quantity × current mark price. The market is filtered by the existing 24H quote-volume minimum.</div>
+ <div style="overflow-x:auto">
+  <table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:8px" id="oiSurgeTable">
+   <thead><tr style="color:var(--muted);text-align:left"><th style="padding:7px">Coin</th><th>USD OI change</th><th>Quantity change</th><th>Live USD OI</th><th>Baseline time</th><th>Live updated</th><th>Data age</th></tr></thead>
+   <tbody id="oiSurgeRows"><tr><td colspan="7" class="empty" style="padding:10px">Press Scan OI now to check the full eligible market.</td></tr></tbody>
+  </table>
+ </div>
+</section>
+<script>
+(()=>{
+ const $=id=>document.getElementById(id),base='https://fapi.binance.com';
+ let busy=false;
+ const fmt=n=>Number(n).toLocaleString('en-US',{maximumFractionDigits:2});
+ const pct=n=>(n>=0?'+':'')+n.toFixed(2)+'%';
+ const stamp=t=>new Date(t).toLocaleString();
+ async function get(url){return sharedBinanceJson(url);}
+ async function scan(){
+  if(busy)return;
+  busy=true;
+  const button=$('oiSurgeScanBtn');
+  button.disabled=true;
+  const status=$('oiSurgeStatus');
+  const period=$('oiSurgeWindow').value;
+  const threshold=Math.max(0,Number($('oiSurgeThreshold').value)||0);
+  const windowMs=({'30m':30,'1h':60,'4h':240,'24h':1440}[period]||1440)*60000;
+  status.textContent='Starting live Binance OI scan…';
+  $('oiSurgeRows').innerHTML='<tr><td colspan="7" class="empty">Fetching live OI and historical baselines…</td></tr>';
+  try{
+   const [info,tickers,marks]=await Promise.all([
+    get(base+'/fapi/v1/exchangeInfo'),
+    get(base+'/fapi/v1/ticker/24hr'),
+    get(base+'/fapi/v1/premiumIndex')
+   ]);
+   const contracts=new Set(info.symbols.filter(s=>s.status==='TRADING'&&s.quoteAsset==='USDT'&&s.marginAsset==='USDT').map(s=>s.symbol));
+   const minVol=Math.max(0,Number($('minVolume')?.value)||2000000);
+   const universe=tickers.filter(t=>contracts.has(t.symbol)&&Number(t.quoteVolume)>=minVol).map(t=>t.symbol);
+   const markMap=new Map((Array.isArray(marks)?marks:[]).map(x=>[x.symbol,{price:Number(x.markPrice),time:Number(x.time)}]));
+   const scanStarted=Date.now();
+   let index=0,done=0,errors=0,stale=0,missing=0;
+   const hits=[],failures=[];
+   const worker=async()=>{
+    while(index<universe.length){
+     const symbol=universe[index++];
+     try{
+      const [live,history]=await Promise.all([
+       getSharedOpenInterest(symbol),
+       getSharedOpenInterestHistory(symbol,'5m',500)
+      ]);
+      const mark=markMap.get(symbol);
+      const liveQty=Number(live.openInterest),liveTime=Number(live.time);
+      const markPrice=mark?.price,markTime=mark?.time;
+      if(!(liveQty>0&&liveTime>0&&markPrice>0&&markTime>0)){missing++;throw new Error('Missing live OI or mark price');}
+      const liveValue=liveQty*markPrice;
+      const effectiveTime=Math.min(liveTime,markTime);
+      const ageMs=Math.max(0,Date.now()-effectiveTime);
+      if(!Array.isArray(history)||!history.length){missing++;throw new Error('No historical OI snapshots');}
+      const targetTime=effectiveTime-windowMs;
+      const samples=history.map(x=>({time:Number(x.timestamp),qty:Number(x.sumOpenInterest),value:Number(x.sumOpenInterestValue)}))
+       .filter(x=>x.time>0&&x.qty>0&&x.value>0).sort((a,b)=>a.time-b.time);
+      let baseline=null;
+      for(const sample of samples){if(sample.time<=targetTime)baseline=sample;else break;}
+      if(!baseline){missing++;throw new Error('No historical baseline for selected window');}
+      if(targetTime-baseline.time>10*60000){missing++;throw new Error('Historical baseline too far from target');}
+      const valueChange=(liveValue-baseline.value)/baseline.value*100;
+      const qtyChange=(liveQty-baseline.qty)/baseline.qty*100;
+      if(ageMs>120000)stale++;
+      if(valueChange>threshold)hits.push({symbol,valueChange,qtyChange,liveValue,baselineTime:baseline.time,liveTime:effectiveTime,ageMs,stale:ageMs>120000});
+     }catch(e){errors++;if(failures.length<5)failures.push(symbol+': '+String(e&&e.message||e));}
+     done++;
+     if(done%10===0||done===universe.length)status.textContent='Scanning live OI · '+done+'/'+universe.length+' · qualifying '+hits.length+' · errors '+errors;
+    }
+   };
+   await Promise.all(Array.from({length:8},worker));
+   hits.sort((a,b)=>b.valueChange-a.valueChange);
+   $('oiSurgeRows').innerHTML=hits.length?hits.map(x=>'<tr style="border-top:1px solid var(--line)"><td style="padding:8px;font-weight:800">'+x.symbol+'</td><td style="color:var(--green);font-weight:800">'+pct(x.valueChange)+'</td><td style="font-weight:750">'+pct(x.qtyChange)+'</td><td>'+fmt(x.liveValue)+'</td><td>'+stamp(x.baselineTime)+'</td><td>'+stamp(x.liveTime)+'</td><td style="color:'+(x.stale?'var(--red)':'var(--green)')+'">'+Math.round(x.ageMs/1000)+'s'+(x.stale?' · STALE':' · LIVE')+'</td></tr>').join(''):'<tr><td colspan="7" class="empty" style="padding:10px">No coins above '+threshold.toFixed(1)+'% USD OI change. Checked '+done+' eligible symbols.</td></tr>';
+   const elapsed=((Date.now()-scanStarted)/1000).toFixed(1);
+   status.textContent='Complete · '+hits.length+' alerts · '+done+'/'+universe.length+' checked · '+errors+' errors · '+stale+' stale live snapshots · finished '+stamp(Date.now())+' · '+elapsed+'s';
+   if(failures.length)status.title='Sample issues: '+failures.join(' | ');
+  }catch(e){
+   status.textContent='Scan failed: '+String(e&&e.message||e);
+   $('oiSurgeRows').innerHTML='<tr><td colspan="7" class="empty">Could not retrieve Binance data. '+String(e&&e.message||e)+'</td></tr>';
+  }finally{busy=false;button.disabled=false;}
+ }
+ const button=$('oiSurgeScanBtn');
+ if(button){button.type='button';button.addEventListener('click',()=>{scan().catch(e=>{$('oiSurgeStatus').textContent='Scan error: '+String(e&&e.message||e);busy=false;button.disabled=false;});});}
+})();
+</script>
+
 <section class="panel" id="oiUniversePanel">
  <div class="row" style="justify-content:space-between"><h2 style="font-size:18px;margin:0">24H OI UNIVERSE</h2><span class="status" id="oiuStatus">Ready · waiting to scan</span></div>
  <div class="oiu-controls">
@@ -2019,7 +2088,7 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
   </div>
   <div class="note">The colour and RSI range are applied across all enabled timeframe boxes. RSI is measured using each box's own timeframe.</div>
  </div>
- <section class="panel" id="oiuAlertSystemsPanel" style="margin:14px 0;border-color:#7d3944">
+ <section class="panel" style="margin:14px 0;border-color:#7d3944">
   <div class="row" style="justify-content:space-between"><h2 style="font-size:15px;margin:0">RED MACD MONITOR</h2><span class="status" id="oiuRedMacdStatus">Waiting for 24H OI universe</span></div>
   <p class="note">Monitors completed-candle MACD / Supertrend conditions. The OI gate below controls whether this monitor is limited to the qualifying 24H OI Universe.</p>
   <label class="status"><input id="oiuRedMacdRequireOi" type="checkbox" checked> Require 24H OI qualification for Red MACD Monitor</label>
@@ -2130,10 +2199,12 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
    const compactVolume=value=>{const n=Math.abs(Number(value)||0);if(n>=1e9)return (n/1e9).toFixed(1).replace(/\\.0$/,'')+'b';if(n>=1e6)return (n/1e6).toFixed(1).replace(/\\.0$/,'')+'m';if(n>=1e3)return (n/1e3).toFixed(1).replace(/\\.0$/,'')+'k';return String(Math.round(n));};
    list.innerHTML=rows.length?rows.map(x=>'<div class="oiu-volume-alert-row '+(x.direction==='EXPANSION'?'expansion':'contraction')+'"><strong>'+x.symbol+'</strong><span class="volume-alert-meta">'+x.tf+'</span><span class="volume-alert-change">'+(x.change>=0?'+':'')+x.change.toFixed(1)+'%</span><span class="volume-alert-volume">'+compactVolume(x.current)+'</span></div>').join(''):'<div class="empty">No coins meet the volume and percentage filters</div>';
   }
+  loadVolumeAlertSettings();
+  for(const id of ['oiuVolumeMinValue','oiuVolumeExpansionThreshold','oiuVolumeContractionThreshold'])$(id).addEventListener('input',()=>{saveVolumeAlertSettings();renderVolumeExpansionAlerts();});
 
   async function seedVolumeHistory(symbols,generation){const seedNow=Date.now(),currentMinute=Math.floor(seedNow/60000)*60000;await mapLimit(symbols,20,async symbol=>{try{const cachedRows=window.__shortHunterCandleCache.get(symbol+'|1m')||[],closedCached=cachedRows.filter(k=>Number(k[6])<seedNow),candles=closedCached.length>=31?closedCached.slice(-31):await get(BASE+'/fapi/v1/klines?symbol='+symbol+'&interval=1m&limit=31');if(generation!==volumeGeneration||!running)return;let x=volumeCandles.get(symbol);if(!x){x={buckets:new Map(),startedAt:seedNow,updatedAt:seedNow,lastTradeAt:0,seeded:false,reference:{}};volumeCandles.set(symbol,x);}for(const k of candles){const open=Number(k[0]),close=Number(k[6]),quote=Number(k[7]);if(open<currentMinute&&open>=seedNow-30*60000&&Number.isFinite(quote))x.buckets.set(open,quote);}x.reference={};for(const mins of [5,15,30]){let total=0;for(const k of candles){const close=Number(k[6]),quote=Number(k[7]);if(close<seedNow&&close>=seedNow-mins*60000&&Number.isFinite(quote))total+=quote;}x.reference[mins]=total;}x.referenceAt=seedNow;x.seeded=true;x.updatedAt=Date.now();}catch(e){const x=volumeCandles.get(symbol);if(x)x.seeded=false;}});if(generation===volumeGeneration){$('oiuVolumeReferenceAt').textContent=stamp(seedNow);renderVolumeDiagnostic();}}
   function syncVolumeDiagnosticFeeds(symbols){const key=symbols.join(',');if(key===volumeSymbolsKey&&sharedAggTradeStats('oiuVolume').streams)return volumeSeedPromise;volumeSymbolsKey=key;volumeGeneration++;const gen=volumeGeneration;if(!symbols.length){removeSharedAggTradeOwner('oiuVolume');volumeCandles.clear();volumeSeedPromise=Promise.resolve();renderVolumeDiagnostic();return volumeSeedPromise;}volumeCandles.clear();const streams=symbols.map(x=>x.toLowerCase()+'@aggTrade');setSharedAggTradeOwner('oiuVolume',streams,ingestVolumeTrade);volumeSeedPromise=seedVolumeHistory(symbols,gen);renderVolumeDiagnostic();return volumeSeedPromise;}
-  setInterval(()=>{renderVolumeDiagnostic();renderPriceChangeUniverseDiagnostic();},1000);
+  setInterval(()=>{renderVolumeDiagnostic();renderPriceChangeUniverseDiagnostic();renderVolumeExpansionAlerts();},1000);
   const enabledTFs=()=>[...document.querySelectorAll('#oiuTfSelectors input:checked')].map(x=>x.value);
  const mapLimit=async(items,limit,fn)=>{let i=0;await Promise.all(Array.from({length:Math.min(limit,items.length)},async()=>{while(i<items.length){const item=items[i++];await fn(item);}}));};
  function renderWsDiagnostic(){
@@ -2201,10 +2272,116 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
   }
   return dir[n-1];
  }
- function renderRedMacdMonitor(){}
- function renderMacdUniverseDiagnostic(){}
- function renderBoxes(){}
- function renderCoinRejectionDiagnostic(){}
+ function renderRedMacdMonitor(){
+  for(const tf of RED_MACD_TFS){
+   const target=$('oiuRedMacd'+tf),count=$('oiuRedMacd'+tf+'Count');
+   if(!target||!count)continue;
+   const threshold=Math.max(0,Math.min(100,Number($('oiuRedMacd'+tf+'Rsi')?.value??55)));
+   const rows=redMacdCoins.map(coin=>{
+    const macd=macdReadings.get(coin.symbol+'|'+tf),rsi=oiuRsiValue(coin.symbol,tf),priceChange=timeframePriceChange(coin.symbol,tf),stDirection=oiuSupertrendDirection(coin.symbol,tf);
+    const macdRed=!!macd&&macd.direction==='BEARISH',stRed=stDirection===-1;
+    return {symbol:coin.symbol,macd,rsi,priceChange,macdRed,stRed};
+   }).filter(x=>Number.isFinite(x.rsi)&&passesPriceChangeGate(x.priceChange)&&(x.macdRed&&x.stRed&&x.rsi>=threshold))
+    .sort((a,b)=>(a.macd?.histogram??0)-(b.macd?.histogram??0));
+   count.textContent=String(rows.length);
+   target.innerHTML=rows.length?rows.map(x=>{const pc=Number.isFinite(x.priceChange)?(x.priceChange>0?'+':'')+x.priceChange.toFixed(2)+'%':'—',pcClass=!Number.isFinite(x.priceChange)?'change-neutral':x.priceChange>0?'change-positive':x.priceChange<0?'change-negative':'change-neutral';return '<div class="oiu-red-macd-row'+(x.rsi>83?' rsi83-alert':'')+'"><strong>'+x.symbol+'</strong><span class="oiu-red-macd-value">'+x.rsi.toFixed(1)+'</span><span class="oiu-alert-price '+pcClass+'">'+pc+'</span></div>';}).join(''):'<div class="empty">No coins meet red '+tf+' MACD AND red '+tf+' ST + RSI ≥ '+threshold+'</div>';
+  }
+  const status=$('oiuRedMacdStatus');
+  if(status)status.textContent=redMacdCoins.length+' monitored coins · '+($('oiuRedMacdRequireOi').checked?'24H OI gate ON':'24H OI gate OFF')+' · completed candles · (MACD red AND same-timeframe ST red) + RSI(14)';
+ }
+ function renderMacdUniverseDiagnostic(){
+  const groups={BULLISH:[],BEARISH:[],NEUTRAL:[],PENDING:[]};
+  for(const coin of macdAlertCoins.slice().sort((a,b)=>a.symbol.localeCompare(b.symbol))){
+   const macd=macdReadings.get(coin.symbol+'|15m'),direction=macd?.direction||'PENDING';
+   const rsi=oiuRsiValue(coin.symbol,'15m');
+   (groups[groups[direction]?direction:'PENDING']).push({symbol:coin.symbol,rsi});
+  }
+  const configs=[
+   ['BULLISH','oiuMacdUniverseGreen','oiuMacdUniverseGreenCount'],
+   ['BEARISH','oiuMacdUniverseRed','oiuMacdUniverseRedCount'],
+   ['NEUTRAL','oiuMacdUniverseNeutral','oiuMacdUniverseNeutralCount'],
+   ['PENDING','oiuMacdUniversePending','oiuMacdUniversePendingCount']
+  ];
+  for(const [key,bodyId,countId] of configs){
+   const body=$(bodyId),count=$(countId);if(!body||!count)continue;
+   count.textContent=String(groups[key].length);
+   body.innerHTML=groups[key].length?groups[key].map(x=>{
+    const value=Number.isFinite(x.rsi)?x.rsi.toFixed(1):'—';
+    return '<div class="oiu-red-macd-row"><strong>'+x.symbol+'</strong><span class="oiu-red-macd-value" style="color:var(--text)">'+value+'</span></div>';
+   }).join(''):'<div class="empty">No coins</div>';
+  }
+  const total=$('oiuMacdUniverseDiagCount');
+  if(total)total.textContent=macdAlertCoins.length+' qualified coins · '+groups.BULLISH.length+' green · '+groups.BEARISH.length+' red · '+groups.NEUTRAL.length+' neutral · '+groups.PENDING.length+' pending';
+ }
+ function renderBoxes(){
+  const selected=new Set(enabledTFs()),rejectionRows=[];
+  for(const tf of TFS){
+   const card=document.querySelector('.oiu-card[data-tf="'+tf+'"]');if(!card)continue;
+   const coins=selected.has(tf)?macdAlertCoins:[];
+   const rows=coins.map(coin=>({coin,rsi:oiuRsiValue(coin.symbol,tf),priceChange:timeframePriceChange(coin.symbol,tf),macd:macdReadings.get(coin.symbol+'|'+tf)}));
+   const filterMode=$('oiuRsiFilterMode')?.value||'timeframe';
+   const minValue=filterMode==='colour'?Number($('oiuRsiColourMin')?.value??0):Number($('oiuRsiMin_'+tf)?.value??0);
+   const maxValue=filterMode==='colour'?Number($('oiuRsiColourMax')?.value??100):Number($('oiuRsiMax_'+tf)?.value??100);
+   const boundsValid=Number.isFinite(minValue)&&Number.isFinite(maxValue)&&minValue>=0&&maxValue<=100&&minValue<=maxValue;
+   const colourFilter=$('oiuRsiColourFilter')?.value||'both';
+   const evaluated=rows.map(x=>{
+    const reasons=[],direction=x.macd?.direction||'NEUTRAL';
+    if(!selected.has(tf))reasons.push('Timeframe disabled');
+    if(!Number.isFinite(x.rsi))reasons.push('RSI candle history pending');
+    else if(!boundsValid)reasons.push('Invalid RSI range settings');
+    else if(x.rsi<minValue)reasons.push('RSI below minimum ('+x.rsi.toFixed(2)+' < '+minValue+')');
+    else if(x.rsi>maxValue)reasons.push('RSI above maximum ('+x.rsi.toFixed(2)+' > '+maxValue+')');
+    if(Number.isFinite(x.rsi)&&!passesPriceChangeGate(x.priceChange)){
+     if(!Number.isFinite(x.priceChange))reasons.push('Same-timeframe price change unavailable');
+     else{
+      const preset=$('oiuPriceChangePreset')?.value||'0.2',threshold=preset==='custom'?Number($('oiuPriceChangeLimit')?.value):Number(preset);
+      reasons.push(threshold>0?'Price change below required +'+threshold+'% ('+x.priceChange.toFixed(2)+'%)':threshold<0?'Price change above required '+threshold+'% ('+x.priceChange.toFixed(2)+'%)':'Price-change gate failed');
+     }
+    }
+    if($('oiuStConfirm_'+tf).checked){
+     const stDirection=oiuSupertrendDirection(x.coin.symbol,tf);
+     if(stDirection===null)reasons.push('Same-timeframe Supertrend data pending');
+     else if(stDirection!==1)reasons.push('ST rejected: this bullish-biased panel requires GREEN Supertrend');
+    }
+    if($('oiu15mMacdGateEnabled').checked){
+     const htfMacd=macdReadings.get(x.coin.symbol+'|15m');
+     if(!htfMacd)reasons.push('15m MACD gate: data pending (GREEN required)');
+     else if(htfMacd.direction!=='BULLISH')reasons.push('15m MACD gate blocked: 15m MACD is not GREEN');
+    }
+    if(filterMode==='colour'&&!(colourFilter==='both'||(colourFilter==='green'&&direction==='BULLISH')||(colourFilter==='red'&&direction==='BEARISH')))reasons.push('MACD colour does not match selector');
+    return {...x,reasons,passed:reasons.length===0};
+   });
+   const filtered=evaluated.filter(x=>x.passed);
+   for(const x of evaluated)rejectionRows.push({symbol:x.coin.symbol,tf,rsi:x.rsi,macd:x.macd?.direction||'NEUTRAL',priceChange:x.priceChange,reasons:x.reasons,passed:x.passed,enabled:selected.has(tf)});
+   const html=filtered.map(x=>{const direction=x.macd?.direction||'NEUTRAL',color=direction==='BULLISH'?'var(--green)':direction==='BEARISH'?'var(--red)':'var(--muted)',rsiColor=x.rsi<=35?'#a855f7':x.rsi<=47?'var(--green)':x.rsi<70?'#eab308':x.rsi<80?'var(--red)':'#3b82f6',count=x.macd?.candleCount||0,pc=Number.isFinite(x.priceChange)?(x.priceChange>0?'+':'')+x.priceChange.toFixed(2)+'%':'—',pcClass=!Number.isFinite(x.priceChange)?'change-neutral':x.priceChange>0?'change-positive':x.priceChange<0?'change-negative':'change-neutral';return '<div class="oiu-macd-alert"><strong style="color:'+color+'">'+x.coin.symbol+'</strong><span class="oiu-macd-rsi" style="color:'+rsiColor+'">'+x.rsi.toFixed(2)+'</span><span class="oiu-macd-count">'+count+'/5</span><span class="oiu-alert-price '+pcClass+'">'+pc+'</span></div>';}).join('');
+   const pending=rows.length-evaluated.filter(x=>Number.isFinite(x.rsi)).length;
+   card.innerHTML='<h3>'+tf+' · RSI <span class="status">'+filtered.length+'/'+rows.length+'</span></h3>'+
+    (selected.has(tf)?'<div class="oiu-macd-side" style="flex:1 1 auto;min-height:0;overflow:auto">'+(!boundsValid?'<div class="empty">Set a valid RSI range from 0 to 100</div>':(html||'<div class="empty">No coins match '+(filterMode==='colour'?'colour / RSI filter':'RSI range')+' '+minValue+'–'+maxValue+'</div>'))+(pending?'<div class="empty">'+pending+' coins awaiting RSI candle history</div>':'')+'</div>':'<div class="empty">Timeframe disabled</div>');
+  }
+  const diag=$('oiuMacdStatus');
+  if(diag){const shared=sharedKlineStats('oiuMacd'),open=shared.streams?shared.open:0,total=shared.streams?shared.connections:0;diag.textContent='RSI(14) · shared Binance candle WebSocket · '+open+'/'+total+' connections · history seeded '+macdSeeded.size+' · last candle '+(macdUpdatedAt?stamp(macdUpdatedAt):'waiting')+' · '+macdErrors+' candle seed errors';}
+  renderCoinRejectionDiagnostic(rejectionRows);
+  renderMacdUniverseDiagnostic();
+  renderRedMacdMonitor();
+  renderWsDiagnostic();
+ }
+ function renderCoinRejectionDiagnostic(rows){
+  const count=$('oiuRejectionCount'),body=$('oiuRejectionRows');if(!count||!body)return;
+  const failed=rows.filter(x=>!x.passed),passed=rows.filter(x=>x.passed);
+  count.textContent=rows.length+' checks · '+passed.length+' passed · '+failed.length+' not alerted';
+  body.innerHTML=rows.length?rows.map(x=>{
+   const rsi=Number.isFinite(x.rsi)?x.rsi.toFixed(2):'Pending',pc=Number.isFinite(x.priceChange)?(x.priceChange>0?'+':'')+x.priceChange.toFixed(2)+'%':'—';
+   const reason=x.passed?'Passed all active filters':x.reasons.join(' · ');
+   return '<tr><td><strong>'+x.symbol+'</strong></td><td>'+x.tf+(x.enabled?'':' (off)')+'</td><td>'+rsi+'</td><td>'+x.macd+'</td><td>'+pc+'</td><td style="color:'+(x.passed?'var(--green)':'var(--red)')+';font-weight:700">'+(x.passed?'ALERT ELIGIBLE':'REJECTED')+'</td><td>'+reason+'</td></tr>';
+  }).join(''):'<tr><td colspan="7" class="empty">No coins in the RSI monitoring universe yet.</td></tr>';
+ }
+ let priceChangeDiagSort={key:'quoteVolume',direction:'desc'};
+ document.addEventListener('click',event=>{const heading=event.target.closest('th[data-pc-sort]');if(heading)sortPriceChangeUniverseDiagnostic(heading.dataset.pcSort);});
+ function sortPriceChangeUniverseDiagnostic(key){
+  if(priceChangeDiagSort.key===key)priceChangeDiagSort.direction=priceChangeDiagSort.direction==='desc'?'asc':'desc';
+  else priceChangeDiagSort={key,direction:'desc'};
+  renderPriceChangeUniverseDiagnostic();
+ }
  function renderPriceChangeUniverseDiagnostic(){
   const count=$('oiuPriceChangeUniverseCount'),body=$('oiuPriceChangeUniverseRows');if(!count||!body)return;
   const now=Date.now();
@@ -2235,8 +2412,10 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
   renderBoxes();
  }
  function updateFeatureUniverses(){
-  redMacdCoins=universe;
-  macdAlertCoins=universe;
+  const redNeedsOi=$('oiuRedMacdRequireOi').checked,macdNeedsOi=$('oiuMacdRequireOi').checked;
+  redMacdCoins=redNeedsOi?universe:volumeUniverse;
+  macdAlertCoins=macdNeedsOi?universe:volumeUniverse;
+  renderMonitorDiagnostic();
  }
  function renderMonitorDiagnostic(){
   const count=$('oiuMonitorCount'),body=$('oiuMonitorRows');if(!count||!body)return;
@@ -2275,7 +2454,8 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
   });
   // The diagnostic universe starts only after both upstream checks: 24h quote volume and 24h OI increase.
   const oiQualified=hits.sort((a,b)=>b.change-a.change);
-  const baseVolumeSymbols=oiQualified.map(x=>x.symbol);
+  const useAllEligible=!$('oiuRedMacdRequireOi').checked||!$('oiuMacdRequireOi').checked;
+  const baseVolumeSymbols=useAllEligible?symbols:oiQualified.map(x=>x.symbol);
   const priceAdmissionSymbols=$('oiuPriceChangeUniverseEnabled').checked?priceChangeUniverse.map(x=>x.symbol):[];
   volumeDiagSymbols=[...new Set([...baseVolumeSymbols,...priceAdmissionSymbols])].sort();
   volumeDiagQuoteVol=quoteVolumeMap;
@@ -2362,7 +2542,7 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
   if(!row.every(Number.isFinite))return;
   const pos=rows.findIndex(x=>Number(x[0])===row[0]);if(pos>=0)rows[pos]=row;else rows.push(row);
   rows.sort((a,b)=>Number(a[0])-Number(b[0]));if(rows.length>120)rows.splice(0,rows.length-120);
-  macdCandles.set(key,rows);
+  macdCandles.set(key,rows);calculateMacd(key);renderBoxes();
  }
  async function syncMacdFeeds(){
   const symbols=[...new Set([...macdAlertCoins,...redMacdCoins].map(x=>x.symbol))].sort(),tfs=[...new Set(['1m',...enabledTFs(),...RED_MACD_TFS])];
@@ -2393,8 +2573,8 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
   finally{busy=false;}
  }
  function schedule(){if(!running)return;scan(false).finally(()=>{if(running)timer=setTimeout(schedule,Math.max(30000,Number($('oiuRefresh').value)||30000));});}
- $('oiuStart').onclick=()=>{if(running)return;running=true;$('oiuStart').disabled=true;$('oiuStop').disabled=false;$('oiuStatus').textContent='Starting · loading eligible USDT contracts and building the 24h OI universe…';renderWsDiagnostic();scan(true).finally(()=>{if(running)timer=setTimeout(schedule,Math.max(30000,Number($('oiuRefresh').value)||30000));});};
- $('oiuStop').onclick=()=>{running=false;if(timer)clearTimeout(timer);timer=null;stopVolumeFeeds();stopMacdSockets();$('oiuStart').disabled=false;$('oiuStop').disabled=true;$('oiuStatus').textContent='Stopped · universe and box contents retained';macdPlannedConnections=0;renderBoxes();};
+ $('oiuStart').onclick=()=>{if(running)return;running=true;if(window.__shortHunterBlueRsi)window.__shortHunterBlueRsi.start();$('oiuStart').disabled=true;$('oiuStop').disabled=false;$('oiuStatus').textContent='Starting · loading eligible USDT contracts and building the 24h OI universe…';renderWsDiagnostic();scan(true).finally(()=>{if(running)timer=setTimeout(schedule,Math.max(30000,Number($('oiuRefresh').value)||30000));});};
+ $('oiuStop').onclick=()=>{running=false;if(window.__shortHunterBlueRsi)window.__shortHunterBlueRsi.stop();if(timer)clearTimeout(timer);timer=null;stopVolumeFeeds();stopMacdSockets();$('oiuStart').disabled=false;$('oiuStop').disabled=true;$('oiuStatus').textContent='Stopped · universe and box contents retained';macdPlannedConnections=0;renderBoxes();};
  $('oiuScanNow').onclick=()=>scan(true);
  $('oiuClear').onclick=()=>{universe=[];universeAt=0;stopVolumeFeeds();stopMacdSockets();macdSymbolsKey='';macdReadings.clear();macdCandles.clear();macdSeeded.clear();macdSubscribedCoins=0;macdSubscribedTfCount=0;macdPlannedConnections=0;renderUniverse();$('oiuStatus').textContent='Boxes cleared · scan to rebuild the 24h OI universe';};
  document.querySelectorAll('#oiuTfSelectors input').forEach(el=>el.addEventListener('change',()=>{macdSymbolsKey='';if(running)syncMacdFeeds();else renderBoxes();}));
@@ -2480,7 +2660,57 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
  renderUniverse();
 })();
 </script>
->>
+<script>
+(()=>{
+ // Blue RSI consumes the existing Short Hunter candle cache read-only.
+ // It owns alert qualification and presentation, but creates no market-data feeds or REST requests.
+ const $=id=>document.getElementById(id),TFS=['1m','3m','5m','15m'],STORE='shortHunterBlueRsiIndependent_v1';
+ const candleCache=window.__shortHunterCandleCache;let active=false,universe=[],renderTimer=null,lastCacheCheck=0,rsiSnapshot={symbols:[],values:{}};
+ const alertRecords=new Map(),expiredWhileQualified=new Set(),highAlarmCandles=new Map();
+ const alertRetentionMs=5*60*1000;
+ let lastQualifyingKeys=new Set(),audioContext=null;
+ const status=msg=>{const el=$('blueRsiStatus');if(el)el.textContent=msg;};
+ const save=()=>{try{localStorage.setItem(STORE,JSON.stringify({thresholds:Object.fromEntries(TFS.map(tf=>[tf,$('blueRsi'+tf+'Threshold').value]))}));}catch(e){}};
+ const load=()=>{try{const x=JSON.parse(localStorage.getItem(STORE)||'{}');for(const tf of TFS)if(x.thresholds&&x.thresholds[tf]!==undefined)$('blueRsi'+tf+'Threshold').value=String(x.thresholds[tf]);}catch(e){}};
+ function refreshUniverse(){
+  rsiSnapshot=typeof window.__shortHunterGetBlueRsiSnapshot==='function'?window.__shortHunterGetBlueRsiSnapshot():{symbols:[],values:{}};
+  universe=[...new Set(Object.keys(rsiSnapshot.values||{}).map(key=>key.slice(0,key.lastIndexOf('|'))))].sort();
+  lastCacheCheck=Date.now();
+ }
+ function cacheRows(symbol,tf){if(!(candleCache instanceof Map))return [];const rows=candleCache.get(symbol+'|'+tf);return Array.isArray(rows)?rows.slice().sort((a,b)=>Number(a[0])-Number(b[0])):[];}
+ function rsi(symbol,tf){const item=rsiSnapshot.values&&rsiSnapshot.values[symbol+'|'+tf];return item&&Number.isFinite(item.rsi)?item.rsi:null;}
+ function rolling5mQuoteVolume(symbol){const rows=cacheRows(symbol,'1m').filter(x=>Number(x[6])<Date.now()).slice(-5);if(rows.length<5)return null;return rows.reduce((sum,x)=>sum+(Number(x[7])||0),0);}
+ function formatCompactVolume(value){const n=Number(value);if(!Number.isFinite(n))return '—';if(n>=1e9)return (n/1e9).toFixed(1).replace(/\.0$/,'')+'b';if(n>=1e6)return (n/1e6).toFixed(1).replace(/\.0$/,'')+'m';if(n>=1e3)return (n/1e3).toFixed(1).replace(/\.0$/,'')+'k';return String(Math.round(n));}
+ function armHighAlarmAudio(){try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;if(!audioContext)audioContext=new C();if(audioContext.state==='suspended')audioContext.resume();return audioContext;}catch(e){return null;}}
+ function playHighAlarm(){const ctx=armHighAlarmAudio();if(!ctx)return;const play=()=>{const start=ctx.currentTime;[880,660,880].forEach((hz,i)=>{const at=start+i*.22,o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.setValueAtTime(hz,at);g.gain.setValueAtTime(.0001,at);g.gain.exponentialRampToValueAtTime(.35,at+.02);g.gain.setValueAtTime(.35,at+.13);g.gain.exponentialRampToValueAtTime(.0001,at+.19);o.connect(g);g.connect(ctx.destination);o.start(at);o.stop(at+.2);});};if(ctx.state==='suspended')ctx.resume().then(play).catch(()=>{});else play();}
+ function checkHighRsiAlarm(){if(!active)return;const hits=[];for(const tf of TFS)for(const symbol of universe){const value=rsi(symbol,tf);if(!Number.isFinite(value)||value<93)continue;const rows=cacheRows(symbol,tf),closed=operationMode==='closed',candle=rows[rows.length-(closed?2:1)]||rows[rows.length-1];const candleId=candle?Number(candle[0]):Math.floor((rsiSnapshot.values[symbol+'|'+tf].time||Date.now())/60000);const key=symbol+'|'+tf;if(highAlarmCandles.get(key)===candleId)continue;highAlarmCandles.set(key,candleId);hits.push({symbol,tf,value});}if(hits.length){playHighAlarm();const h=hits[0];status('RSI ≥ 93 ALARM · '+h.symbol+' · '+h.tf+' · '+h.value.toFixed(1)+(hits.length>1?' · +'+(hits.length-1)+' more':''));}}
+ function render(){
+  if(Date.now()-lastCacheCheck>1000)refreshUniverse();
+  const now=Date.now(),qualifying=new Map();
+  for(const tf of TFS){const threshold=Math.max(0,Math.min(100,Number($('blueRsi'+tf+'Threshold').value)||0));for(const symbol of universe){const item=rsiSnapshot.values&&rsiSnapshot.values[symbol+'|'+tf],value=item&&Number.isFinite(item.rsi)?item.rsi:null,key=symbol+'|'+tf;if(Number.isFinite(value)&&value>threshold)qualifying.set(key,{symbol,tf,value,time:Number(item.time)||now});}}
+  checkHighRsiAlarm();
+  for(const [symbol,record] of alertRecords){const key=symbol+'|'+record.tf;if(now>=record.expiresAt){alertRecords.delete(symbol);if(qualifying.has(key))expiredWhileQualified.add(key);}}
+  for(const key of [...expiredWhileQualified])if(!qualifying.has(key))expiredWhileQualified.delete(key);
+  const newlyQualified=[...qualifying.entries()].filter(([key])=>!lastQualifyingKeys.has(key)&&!expiredWhileQualified.has(key));
+  const latestBySymbol=new Map();
+  for(const [key,item] of newlyQualified){const previous=latestBySymbol.get(item.symbol);if(!previous||item.time>previous.item.time)latestBySymbol.set(item.symbol,{key,item});}
+  for(const [symbol,{key,item}] of latestBySymbol)alertRecords.set(symbol,{...item,createdAt:now,expiresAt:now+alertRetentionMs});
+  for(const [symbol,record] of alertRecords){const key=symbol+'|'+record.tf;if(qualifying.has(key)&&!expiredWhileQualified.has(key))record.value=qualifying.get(key).value;}
+  lastQualifyingKeys=new Set(qualifying.keys());const rows=[...alertRecords.values()].sort((a,b)=>b.createdAt-a.createdAt);
+  $('blueRsiCount').textContent=String(rows.length);
+  $('blueRsiAlerts').innerHTML=rows.length?rows.map(x=>{const volume=rolling5mQuoteVolume(x.symbol);return '<div class="oiu-red-macd-row rsi83-alert"><strong>'+x.symbol+'</strong><span class="blue-rsi-tf">'+x.tf+'</span><span class="oiu-red-macd-value">'+x.value.toFixed(1)+'</span><span class="blue-rsi-volume">'+formatCompactVolume(volume)+'</span></div>';}).join(''):'<div class="empty">No coins currently exceed their RSI thresholds</div>';
+  if(active)status(universe.length+' coins · 1m/3m/5m/15m RSI · one latest alert per coin · no additional Binance requests');
+ }
+ function queueRender(){if(renderTimer!==null)return;renderTimer=setTimeout(()=>{renderTimer=null;render();},250);}
+ function start(){if(active)return;armHighAlarmAudio();active=true;refreshUniverse();status('Blue Alert connected to shared full-market RSI data');render();if(!window.__shortHunterBlueRsiCacheListener){window.__shortHunterBlueRsiCacheListener=true;document.addEventListener('visibilitychange',queueRender);} }
+ function stop(){active=false;if(renderTimer!==null)clearTimeout(renderTimer);renderTimer=null;status('Blue Alert stopped · shared market-data engine remains unchanged');}
+ for(const tf of TFS)$('blueRsi'+tf+'Threshold').addEventListener('input',()=>{save();render();});
+ window.__shortHunterBlueRsi={start,stop,isActive:()=>active,refresh:()=>{refreshUniverse();render();},clear:()=>{stop();alertRecords.clear();expiredWhileQualified.clear();highAlarmCandles.clear();lastQualifyingKeys.clear();render();status('Blue Alert records cleared · shared RSI data untouched');}};
+ $('blueRsiRefresh').addEventListener('click',()=>{refreshUniverse();render();status('Blue Alert refreshed from existing local candle data');});
+ $('blueRsiClear').addEventListener('click',()=>window.__shortHunterBlueRsi.clear());
+ load();refreshUniverse();render();setInterval(()=>{if(active)render();},500);
+})();
+</script>>>
 
 
 <script>
