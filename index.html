@@ -2360,7 +2360,7 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
   for(const tf of TFS){
    const card=document.querySelector('.oiu-card[data-tf="'+tf+'"]');if(!card)continue;
    const coins=selected.has(tf)?macdAlertCoins:[];
-   const rows=coins.map(coin=>({coin,rsi:oiuRsiValue(coin.symbol,tf),priceChange:timeframePriceChange(coin.symbol,tf),macd:macdReadings.get(coin.symbol+'|'+tf)}));
+   const rows=coins.map(coin=>({coin,rsi:oiuRsiValue(coin.symbol,tf),priceChange:timeframePriceChange(coin.symbol,tf),macd:macdReadings.get(coin.symbol+'|'+tf),stDirection:oiuSupertrendDirection(coin.symbol,tf)}));
    const filterMode=$('oiuRsiFilterMode')?.value||'timeframe';
    const minValue=filterMode==='colour'?Number($('oiuRsiColourMin')?.value??0):Number($('oiuRsiMin_'+tf)?.value??0);
    const maxValue=filterMode==='colour'?Number($('oiuRsiColourMax')?.value??100):Number($('oiuRsiMax_'+tf)?.value??100);
@@ -2381,10 +2381,11 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
      }
     }
     if($('oiuStConfirm_'+tf).checked){
-     const stDirection=oiuSupertrendDirection(x.coin.symbol,tf);
-     if(stDirection===null)reasons.push('Same-timeframe Supertrend data pending');
-     else if(stDirection!==1)reasons.push('ST rejected: this bullish-biased panel requires GREEN Supertrend');
+     if(x.stDirection===null)reasons.push('Same-timeframe Supertrend data pending');
+     else if(x.stDirection!==1)reasons.push('ST rejected: this bullish-biased panel requires GREEN Supertrend');
     }
+    if(!x.macd||!Number.isFinite(x.macd.candleCount))reasons.push('MACD candle count pending');
+    else if(x.macd.candleCount<1||x.macd.candleCount>5)reasons.push('MACD run outside 1–5 candle qualification window ('+x.macd.candleCount+')');
     if($('oiu15mMacdGateEnabled').checked){
      const htfMacd=macdReadings.get(x.coin.symbol+'|15m');
      if(!htfMacd)reasons.push('15m MACD gate: data pending (GREEN required)');
@@ -2534,22 +2535,17 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
 
   $('oiuStatus').textContent='Universe updated · '+universe.length+' admitted · '+oiVolumeQualified.length+' OI + volume · '+priceVolumeQualified.length+' price-change + volume · '+symbols.length+' eligible USDT contracts · '+errors+' OI errors · '+stamp(Date.now());
  }
- function ema(values,period){const k=2/(period+1),out=[];let v=values[0];for(let i=0;i<values.length;i++){v=i===0?values[i]:values[i]*k+v*(1-k);out.push(v);}return out;}
+ function ema(values,period){const out=Array(values.length).fill(null),k=2/(period+1);let start=values.findIndex(v=>Number.isFinite(Number(v)));if(start<0)return out;let seed=0;for(let i=start;i<start+period;i++){const v=Number(values[i]);if(!Number.isFinite(v))return out;seed+=v;}let value=seed/period;out[start+period-1]=value;for(let i=start+period;i<values.length;i++){const v=Number(values[i]);if(!Number.isFinite(v))continue;value=v*k+value*(1-k);out[i]=value;}return out;}
  function calculateMacd(key){
-  const rows=(macdCandles.get(key)||[]).filter(x=>Number(x[6])<Date.now());
+  const rows=(macdCandles.get(key)||[]).filter(x=>Number(x[6])<Date.now()).sort((a,b)=>Number(a[0])-Number(b[0]));
   if(rows.length<35)return;
-  const closes=rows.map(x=>Number(x[4])),fast=ema(closes,12),slow=ema(closes,26),line=fast.map((v,i)=>v-slow[i]),signal=ema(line,9);
-  const histograms=line.map((v,i)=>v-signal[i]),histogram=histograms[histograms.length-1];
-  if(!Number.isFinite(histogram))return;
-  const direction=histogram>0?'BULLISH':histogram<0?'BEARISH':'NEUTRAL';
+  const closes=rows.map(x=>Number(x[4])),fast=ema(closes,12),slow=ema(closes,26),line=fast.map((v,i)=>Number.isFinite(v)&&Number.isFinite(slow[i])?v-slow[i]:null),signal=ema(line,9);
+  const histograms=line.map((v,i)=>Number.isFinite(v)&&Number.isFinite(signal[i])?v-signal[i]:null);
+  let last=histograms.length-1;while(last>=0&&!Number.isFinite(histograms[last]))last--;
+  if(last<0)return;
+  const histogram=histograms[last],direction=histogram>0?'BULLISH':histogram<0?'BEARISH':'NEUTRAL';
   let candleCount=0;
-  if(direction!=='NEUTRAL'){
-   for(let i=histograms.length-1;i>=0;i--){
-    if(direction==='BULLISH'&&histograms[i]>0)candleCount++;
-    else if(direction==='BEARISH'&&histograms[i]<0)candleCount++;
-    else break;
-   }
-  }
+  if(direction!=='NEUTRAL')for(let i=last;i>=0&&candleCount<6;i--){if((direction==='BULLISH'&&histograms[i]>0)||(direction==='BEARISH'&&histograms[i]<0))candleCount++;else break;}
   macdReadings.set(key,{direction,candleCount,histogram});
   macdUpdatedAt=Date.now();
  }
