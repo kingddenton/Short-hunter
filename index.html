@@ -2384,8 +2384,7 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
      if(x.stDirection===null)reasons.push('Same-timeframe Supertrend data pending');
      else if(x.stDirection!==1)reasons.push('ST rejected: this bullish-biased panel requires GREEN Supertrend');
     }
-    if(!x.macd||!Number.isFinite(x.macd.candleCount))reasons.push('MACD candle count pending');
-    else if(x.macd.candleCount<1||x.macd.candleCount>5)reasons.push('MACD run outside 1–5 candle qualification window ('+x.macd.candleCount+')');
+
     if($('oiu15mMacdGateEnabled').checked){
      const htfMacd=macdReadings.get(x.coin.symbol+'|15m');
      if(!htfMacd)reasons.push('15m MACD gate: data pending (GREEN required)');
