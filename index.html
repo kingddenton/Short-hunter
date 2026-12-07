@@ -142,6 +142,7 @@ body .alert-entry > .alert-change.change-neutral{
 
 /* 24H OI acquisition-only mode: alert panels and indicator controls removed from view. */
 #oiUniversePanel #oiuMacdUniverseDiagnostic,
+#oiUniversePanel #oiuAlertSystemsPanel,
 #oiUniversePanel .oiu-red-macd,
 #oiUniversePanel .oiu-red-macd-panels,
 #oiUniversePanel #oiuAlertGrid,
@@ -163,6 +164,14 @@ body .alert-entry > .alert-change.change-neutral{
 #oiUniversePanel #oiuPriceChangePreset,
 #oiUniversePanel #oiuPriceChangeLimit,
 #oiUniversePanel #oiuMacdStatus {display:none!important}
+
+#oiUniversePanel label[for="oiuMacdMaxDisplayMinutes"],
+#oiUniversePanel label[for="oiuBearishRsiThreshold"],
+#oiUniversePanel label[for="oiuBullishRsiThreshold"],
+#oiUniversePanel label[for="oiuPriceChangePreset"],
+#oiUniversePanel label[for="oiuPriceChangeEnabled"],
+#oiUniversePanel label[for="oiuMacdDirectionFilter"] {display:none!important}
+#oiUniversePanel .oiu-controls > .status { }
 </style>
 </head>
 <body>
@@ -2010,7 +2019,7 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
   </div>
   <div class="note">The colour and RSI range are applied across all enabled timeframe boxes. RSI is measured using each box's own timeframe.</div>
  </div>
- <section class="panel" style="margin:14px 0;border-color:#7d3944">
+ <section class="panel" id="oiuAlertSystemsPanel" style="margin:14px 0;border-color:#7d3944">
   <div class="row" style="justify-content:space-between"><h2 style="font-size:15px;margin:0">RED MACD MONITOR</h2><span class="status" id="oiuRedMacdStatus">Waiting for 24H OI universe</span></div>
   <p class="note">Monitors completed-candle MACD / Supertrend conditions. The OI gate below controls whether this monitor is limited to the qualifying 24H OI Universe.</p>
   <label class="status"><input id="oiuRedMacdRequireOi" type="checkbox" checked> Require 24H OI qualification for Red MACD Monitor</label>
