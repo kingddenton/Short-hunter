@@ -2395,7 +2395,7 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
    });
    const filtered=evaluated.filter(x=>x.passed);
    for(const x of evaluated)rejectionRows.push({symbol:x.coin.symbol,tf,rsi:x.rsi,macd:x.macd?.direction||'NEUTRAL',priceChange:x.priceChange,reasons:x.reasons,passed:x.passed,enabled:selected.has(tf)});
-   const html=filtered.map(x=>{const direction=x.macd?.direction||'NEUTRAL',color=direction==='BULLISH'?'var(--green)':direction==='BEARISH'?'var(--red)':'var(--muted)',rsiColor=x.rsi<=35?'#a855f7':x.rsi<=47?'var(--green)':x.rsi<70?'#eab308':x.rsi<80?'var(--red)':'#3b82f6',count=x.macd?.candleCount||0,pc=Number.isFinite(x.priceChange)?(x.priceChange>0?'+':'')+x.priceChange.toFixed(2)+'%':'—',pcClass=!Number.isFinite(x.priceChange)?'change-neutral':x.priceChange>0?'change-positive':x.priceChange<0?'change-negative':'change-neutral';return '<div class="oiu-macd-alert"><strong style="color:'+color+'">'+x.coin.symbol+'</strong><span class="oiu-macd-rsi" style="color:'+rsiColor+'">'+x.rsi.toFixed(2)+'</span><span class="oiu-macd-count">'+count+'/5</span><span class="oiu-alert-price '+pcClass+'">'+pc+'</span></div>';}).join('');
+   const html=filtered.map(x=>{const direction=x.macd?.direction||'NEUTRAL',color=direction==='BULLISH'?'var(--green)':direction==='BEARISH'?'var(--red)':'var(--muted)',rsiColor=x.rsi<=35?'#a855f7':x.rsi<=47?'var(--green)':x.rsi<70?'#eab308':x.rsi<80?'var(--red)':'#3b82f6',count=x.macd?.candleCount||0,pc=Number.isFinite(x.priceChange)?(x.priceChange>0?'+':'')+x.priceChange.toFixed(2)+'%':'—',pcClass=!Number.isFinite(x.priceChange)?'change-neutral':x.priceChange>0?'change-positive':x.priceChange<0?'change-negative':'change-neutral';return '<div class="oiu-macd-alert"><strong style="color:'+color+'">'+x.coin.symbol+'</strong><span class="oiu-macd-rsi" style="color:'+rsiColor+'">'+x.rsi.toFixed(2)+'</span><span class="oiu-macd-count">'+count+'</span><span class="oiu-alert-price '+pcClass+'">'+pc+'</span></div>';}).join('');
    const pending=rows.length-evaluated.filter(x=>Number.isFinite(x.rsi)).length;
    card.innerHTML='<h3>'+tf+' · RSI <span class="status">'+filtered.length+'/'+rows.length+'</span></h3>'+
     (selected.has(tf)?'<div class="oiu-macd-side" style="flex:1 1 auto;min-height:0;overflow:auto">'+(!boundsValid?'<div class="empty">Set a valid RSI range from 0 to 100</div>':(html||'<div class="empty">No coins match '+(filterMode==='colour'?'colour / RSI filter':'RSI range')+' '+minValue+'–'+maxValue+'</div>'))+(pending?'<div class="empty">'+pending+' coins awaiting RSI candle history</div>':'')+'</div>':'<div class="empty">Timeframe disabled</div>');
@@ -2544,7 +2544,7 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
   if(last<0)return;
   const histogram=histograms[last],direction=histogram>0?'BULLISH':histogram<0?'BEARISH':'NEUTRAL';
   let candleCount=0;
-  if(direction!=='NEUTRAL')for(let i=last;i>=0&&candleCount<6;i--){if((direction==='BULLISH'&&histograms[i]>0)||(direction==='BEARISH'&&histograms[i]<0))candleCount++;else break;}
+  if(direction!=='NEUTRAL')for(let i=last;i>=0;i--){if((direction==='BULLISH'&&histograms[i]>0)||(direction==='BEARISH'&&histograms[i]<0))candleCount++;else break;}
   macdReadings.set(key,{direction,candleCount,histogram});
   macdUpdatedAt=Date.now();
  }
