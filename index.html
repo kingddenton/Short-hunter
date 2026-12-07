@@ -2267,21 +2267,83 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
   if(threshold<0)return change<=threshold;
   return true;
  }
- // OIU uses the same RSI and Supertrend calculations as the main scanner.
+ // OIU is a separate IIFE from the main scanner. Keep local copies of the
+ // main scanner's indicator methods so OIU uses the same formulas without
+ // relying on inaccessible functions or creating another data feed.
  function oiuCandlesAsObjects(rows){
   return rows.map(row=>({o:Number(row[1]),h:Number(row[2]),l:Number(row[3]),c:Number(row[4]),openTime:Number(row[0]),closeTime:Number(row[6])}));
+ }
+ function oiuEmaSeries(values,period){
+  const out=Array(values.length).fill(null);
+  if(values.length<period)return out;
+  const alpha=2/(period+1);
+  let ema=values[0];
+  out[0]=ema;
+  for(let i=1;i<values.length;i++){ema=values[i]*alpha+ema*(1-alpha);out[i]=ema;}
+  return out;
+ }
+ function oiuMacdHistogramSeries(values){
+  const out=Array(values.length).fill(null);
+  if(values.length<35)return out;
+  const fast=oiuEmaSeries(values,12),slow=oiuEmaSeries(values,26);
+  const dif=values.map((_,i)=>fast[i]===null||slow[i]===null?null:fast[i]-slow[i]);
+  const valid=dif.filter(Number.isFinite);
+  const signalValues=oiuEmaSeries(valid,9);
+  let j=0;
+  for(let i=0;i<values.length;i++){
+   if(dif[i]===null)continue;
+   out[i]=dif[i]-signalValues[j++];
+  }
+  return out;
+ }
+ function oiuCalculateRsiSeries(candles,period){
+  const values=Array(candles.length).fill(null);
+  if(!Number.isInteger(period)||period<2||candles.length<=period)return values;
+  let gains=0,losses=0;
+  for(let i=1;i<=period;i++){
+   const change=candles[i].c-candles[i-1].c;
+   if(change>0)gains+=change;else losses-=change;
+  }
+  let avgGain=gains/period,avgLoss=losses/period;
+  values[period]=avgLoss===0?100:100-(100/(1+avgGain/avgLoss));
+  for(let i=period+1;i<candles.length;i++){
+   const change=candles[i].c-candles[i-1].c;
+   const gain=Math.max(0,change),loss=Math.max(0,-change);
+   avgGain=((avgGain*(period-1))+gain)/period;
+   avgLoss=((avgLoss*(period-1))+loss)/period;
+   values[i]=avgLoss===0?100:100-(100/(1+avgGain/avgLoss));
+  }
+  return values;
+ }
+ function oiuSupertrend(candles){
+  const n=candles.length,p=10,m=3;
+  if(n<p+3)return null;
+  const tr=Array(n).fill(0),atr=Array(n).fill(null),upper=Array(n).fill(null),lower=Array(n).fill(null),dir=Array(n).fill(null);
+  for(let i=1;i<n;i++)tr[i]=Math.max(candles[i].h-candles[i].l,Math.abs(candles[i].h-candles[i-1].c),Math.abs(candles[i].l-candles[i-1].c));
+  let seed=0;for(let i=1;i<=p;i++)seed+=tr[i];atr[p]=seed/p;
+  for(let i=p+1;i<n;i++)atr[i]=(atr[i-1]*(p-1)+tr[i])/p;
+  for(let i=p;i<n;i++){
+   const mid=(candles[i].h+candles[i].l)/2,bu=mid+m*atr[i],bl=mid-m*atr[i];
+   upper[i]=(i===p||bu<upper[i-1]||candles[i-1].c>upper[i-1])?bu:upper[i-1];
+   lower[i]=(i===p||bl>lower[i-1]||candles[i-1].c<lower[i-1])?bl:lower[i-1];
+   if(i===p)dir[i]=1;
+   else if(dir[i-1]===1)dir[i]=candles[i].c<lower[i-1]?-1:1;
+   else dir[i]=candles[i].c>upper[i-1]?1:-1;
+  }
+  const line=dir.map((d,i)=>d===1?lower[i]:d===-1?upper[i]:null);
+  return {direction:dir,line};
  }
  function oiuRsiValue(symbol,tf,period=14){
   const rows=(macdCandles.get(symbol+'|'+tf)||[]).filter(x=>Number(x[6])<Date.now()).sort((a,b)=>Number(a[0])-Number(b[0]));
   if(rows.length<=period)return null;
-  const series=calculateRsiSeries(oiuCandlesAsObjects(rows),period);
+  const series=oiuCalculateRsiSeries(oiuCandlesAsObjects(rows),period);
   const value=series[series.length-1];
   return Number.isFinite(value)?value:null;
  }
  function oiuSupertrendDirection(symbol,tf){
   const rows=(macdCandles.get(symbol+'|'+tf)||[]).filter(x=>Number(x[6])<Date.now()).sort((a,b)=>Number(a[0])-Number(b[0]));
   if(rows.length<13)return null;
-  const result=supertrend(oiuCandlesAsObjects(rows));
+  const result=oiuSupertrend(oiuCandlesAsObjects(rows));
   return result?result.direction[result.direction.length-1]:null;
  }
  const rsi93Above=new Set();
@@ -2526,7 +2588,7 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
  function calculateMacd(key){
   const rows=(macdCandles.get(key)||[]).filter(x=>Number(x[6])<Date.now()).sort((a,b)=>Number(a[0])-Number(b[0]));
   if(rows.length<35)return;
-  const histograms=macdHistogramSeries(rows.map(x=>Number(x[4])));
+  const histograms=oiuMacdHistogramSeries(rows.map(x=>Number(x[4])));
   let last=histograms.length-1;while(last>=0&&!Number.isFinite(histograms[last]))last--;
   if(last<0)return;
   const histogram=histograms[last],direction=histogram>0?'BULLISH':histogram<0?'BEARISH':'NEUTRAL';
