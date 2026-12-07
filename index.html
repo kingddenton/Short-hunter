@@ -2450,7 +2450,7 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
  }
   function renderUniverse(){
   $('oiuUniverseCount').textContent=universe.length+' coins';
-  $('oiuUniverseRows').innerHTML=universe.length?universe.map(x=>'<tr><td><strong>'+x.symbol+'</strong></td><td style="color:var(--green);font-weight:800">'+(x.admission?pct(x.priceChange):pct(x.change))+'</td><td>'+(x.admission?'—':fmt(x.liveValue))+'</td><td>'+stamp(x.updated)+'</td></tr>').join('') :'<tr><td colspan="4" class="empty">No coins currently admitted to the universe.</td></tr>';
+  $('oiuUniverseRows').innerHTML=universe.length?universe.map(x=>'<tr><td><strong>'+x.symbol+'</strong></td><td style="color:var(--green);font-weight:800">'+(x.admission?pct(x.priceChange):pct(x.change))+'</td><td>'+fmt(x.liveValue)+'</td><td>'+stamp(x.updated)+'</td></tr>').join('') :'<tr><td colspan="4" class="empty">No coins currently admitted to the universe.</td></tr>';
   renderBoxes();
  }
  function updateFeatureUniverses(){
@@ -2480,11 +2480,12 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
   const priceThreshold=Math.max(0,Number($('oiuPriceChangeUniverseThreshold').value)||0);
   priceChangeUniverse=eligibleTickers.filter(t=>Number(t.priceChangePercent)>priceThreshold).map(t=>({symbol:t.symbol,change:Number(t.priceChangePercent),quoteVolume:Number(t.quoteVolume)||0,updated:Date.now()})).sort((a,b)=>b.change-a.change);
   renderPriceChangeUniverseDiagnostic();
-  const hits=[];let done=0,errors=0;
+  const hits=[],liveOiBySymbol=new Map();let done=0,errors=0;
   await mapLimit(symbols,20,async symbol=>{
    try{
     const [live,history]=await Promise.all([getSharedOpenInterest(symbol),getSharedOpenInterestHistory(symbol,'5m',500)]);
     const mark=markMap.get(symbol),qty=Number(live.openInterest),time=Math.min(Number(live.time),mark?.time||0),price=mark?.price;
+    if(qty>0&&price>0)liveOiBySymbol.set(symbol,{liveValue:qty*price,updated:Number(live.time)||Date.now()});
     if(!(qty>0&&time>0&&price>0&&Array.isArray(history)))throw new Error('Missing OI snapshot');
     const target=time-24*60*60*1000,samples=history.map(x=>({time:Number(x.timestamp),value:Number(x.sumOpenInterestValue)})).filter(x=>x.time>0&&x.value>0).sort((a,b)=>a.time-b.time);
     let base=null;for(const x of samples){if(x.time<=target)base=x;else break;}
@@ -2521,7 +2522,7 @@ window.__shortHunterSharedData={sharedBinanceJson,getSharedOpenInterest,getShare
   const oiBySymbol=new Map(oiQualified.map(x=>[x.symbol,x]));
   const oiVolumeQualified=oiQualified.filter(x=>volumeQualified.has(x.symbol));
   const priceBySymbol=new Map(priceChangeUniverse.map(x=>[x.symbol,x]));
-  const priceVolumeQualified=$('oiuPriceChangeUniverseEnabled').checked?priceChangeUniverse.filter(x=>volumeQualified.has(x.symbol)).map(x=>({symbol:x.symbol,change:0,liveValue:0,updated:x.updated,priceChange:x.change,admission:'24H price change + rolling volume'})):[];
+  const priceVolumeQualified=$('oiuPriceChangeUniverseEnabled').checked?priceChangeUniverse.filter(x=>volumeQualified.has(x.symbol)).map(x=>({symbol:x.symbol,change:0,...(liveOiBySymbol.get(x.symbol)||{liveValue:0,updated:x.updated}),priceChange:x.change,admission:'24H price change + rolling volume'})):[];
   universe=[...new Map([...oiVolumeQualified,...priceVolumeQualified].map(x=>[x.symbol,x])).values()];
   volumeUniverse=volumeDiagSymbols.filter(symbol=>volumeQualified.has(symbol)).map(symbol=>oiBySymbol.get(symbol)||{symbol,change:0,liveValue:0,updated:Date.now(),...(priceBySymbol.has(symbol)?{priceChange:priceBySymbol.get(symbol).change,admission:'24H price change + rolling volume'}:{})});
   updateFeatureUniverses();universeAt=Date.now();renderVolumeDiagnostic();renderUniverse();
